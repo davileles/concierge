@@ -143,6 +143,7 @@ select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/
 .type-carro{background:rgba(34,197,94,.15)}
 .type-passeio{background:rgba(192,132,252,.15)}
 .type-seguro{background:rgba(20,184,166,.15)}
+.type-pacote{background:rgba(255,88,94,.15)}
 
 /* GRID DE RESERVAS */
 .reservas-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;flex-wrap:wrap;gap:10px}
@@ -850,6 +851,7 @@ header.topo{position:sticky;top:0;z-index:150;height:var(--topo-h);display:flex;
     <span class="filter-chip active" data-filter="todos" onclick="setFilter(this)">Todos</span>
     <span class="filter-chip" data-filter="voo" onclick="setFilter(this)">✈️ Voo</span>
     <span class="filter-chip" data-filter="hotel" onclick="setFilter(this)">🏨 Hotel</span>
+    <span class="filter-chip" data-filter="pacote" onclick="setFilter(this)">📦 Pacote</span>
     <span class="filter-chip" data-filter="carro" onclick="setFilter(this)">🚐 Transporte</span>
     <span class="filter-chip" data-filter="passeio" onclick="setFilter(this)">🎯 Passeio</span>
     <span class="filter-chip" data-filter="seguro" onclick="setFilter(this)">🛡️ Seguro</span>
@@ -872,6 +874,7 @@ header.topo{position:sticky;top:0;z-index:150;height:var(--topo-h);display:flex;
         <select id="f-tipo" onchange="onTipoChange()">
           <option value="">Selecione…</option>
           <option value="hotel">🏨 Hospedagem</option>
+          <option value="pacote">📦 Pacote (aéreo + hospedagem)</option>
           <option value="voo">✈️ Passagem Aérea</option>
           <option value="passeio">🎯 Passeio / Atividade</option>
           <option value="seguro">🛡️ Seguro Viagem</option>
@@ -991,7 +994,7 @@ header.topo{position:sticky;top:0;z-index:150;height:var(--topo-h);display:flex;
           <textarea id="f-passageiros" rows="3" placeholder="Um nome por linha, exatamente como aparece no bilhete (ex: LELES/DAVI MR)" style="resize:vertical"></textarea>
           <span style="font-size:11px;color:var(--muted2)">Preenchido automaticamente pela IA a partir do bilhete anexado. É este nome que o check-in exige — não corrija a grafia.</span>
         </div>
-        <div class="field"><label>Tipo de Emissão <span style="color:var(--accent)">*</span></label>
+        <div class="field" id="field-voo-tipo-emissao"><label>Tipo de Emissão <span style="color:var(--accent)">*</span></label>
           <select id="f-tipo-emissao" onchange="onTipoEmissaoChange()">
             <option value="">Selecione…</option>
             <option value="balcao">Balcão</option>
@@ -1107,8 +1110,8 @@ header.topo{position:sticky;top:0;z-index:150;height:var(--topo-h);display:flex;
         <div class="field"><label>Total de Hóspedes <span style="color:var(--accent)">*</span></label><input type="number" id="f-hotel-hospedes" min="1" placeholder="Ex: 2"/></div>
         <div class="field"><label>Confirmação / Nº de Reserva <span style="color:var(--accent)">*</span></label><input type="text" id="f-hotel-conf" placeholder="Ex: HYA-001234"/></div>
       </div>
-      <div class="sep" style="margin:12px 0 14px"></div>
-      <div class="field"><label>Tipo de Emissão <span style="color:var(--accent)">*</span></label>
+      <div class="sep" id="hotel-pagamento-sep" style="margin:12px 0 14px"></div>
+      <div class="field" id="field-hotel-tipo-emissao"><label>Tipo de Emissão <span style="color:var(--accent)">*</span></label>
         <select id="f-hotel-tipo-emissao" onchange="onHotelTipoEmissaoChange()">
           <option value="">Selecione…</option>
           <option value="dinheiro">Dinheiro</option>
@@ -1173,6 +1176,65 @@ header.topo{position:sticky;top:0;z-index:150;height:var(--topo-h);display:flex;
             </select>
           </div>
         </div>
+      </div>
+    </div>
+
+    <!-- CAMPOS PACOTE (voo + hotel aparecem acima; aqui vai o que é do pacote inteiro) -->
+    <div id="fields-pacote" style="display:none">
+      <div class="sep"></div>
+      <p data-ic style="font-size:10px;font-weight:700;color:var(--muted2);text-transform:uppercase;letter-spacing:1px;margin-bottom:10px">📦 Dados do Pacote</p>
+      <div class="g3">
+        <div class="field"><label>Operadora / Agência</label>
+          <input type="text" id="f-pacote-operadora" list="lista-pacote-operadoras" placeholder="Ex: Azul Viagens"/>
+          <datalist id="lista-pacote-operadoras">
+            <option value="Azul Viagens"></option><option value="CVC"></option><option value="Decolar"></option>
+            <option value="Expedia"></option><option value="Hurb"></option>
+          </datalist>
+        </div>
+        <div class="field"><label>Localizador do Pacote <span class="tag">opcional</span></label><input type="text" id="f-pacote-localizador" placeholder="Ex: 12345678"/></div>
+        <div class="field"><label>Total de Viajantes <span style="color:var(--accent)">*</span></label><input type="number" id="f-pacote-pax" min="1" placeholder="Ex: 2"/></div>
+      </div>
+
+      <div class="sep" style="margin:10px 0 12px"></div>
+      <p data-ic style="font-size:10px;font-weight:700;color:var(--muted2);text-transform:uppercase;letter-spacing:1px;margin-bottom:10px">💳 Pagamento do Pacote</p>
+      <div class="field"><label>Tipo de Emissão <span style="color:var(--accent)">*</span></label>
+        <select id="f-pacote-tipo-emissao" onchange="onPacoteTipoEmissaoChange()">
+          <option value="">Selecione…</option>
+          <option value="dinheiro">Dinheiro</option>
+          <option value="milhas">Milhas / Pontos</option>
+          <option value="pontos_dinheiro">Pontos + Dinheiro</option>
+        </select>
+      </div>
+      <div id="pacote-campos-dinheiro" style="display:none">
+        <div class="field"><label>Valor Pago no Pacote <span class="tag">R$ · total de todos os viajantes</span> <span style="color:var(--accent)">*</span></label><input type="text" id="f-pacote-valor" oninput="formatMilhar(this)" placeholder="Ex: 8.900,00"/></div>
+      </div>
+      <div id="pacote-campos-milhas" style="display:none">
+        <div class="g2">
+          <div class="field"><label>Programa <span style="color:var(--accent)">*</span></label>
+            <select id="f-pacote-programa">
+              <option value="">Selecione…</option>
+              <option>AAdvantage</option><option>ALL Accor</option><option>Azul Fidelidade</option>
+              <option>Esfera</option><option>Executive Club</option>
+              <option>Finnair Plus</option><option>Iberia Plus</option>
+              <option>LATAM Pass</option><option>Livelo</option>
+              <option>Privilege Club</option><option>Smiles</option>
+              <option>SUMA</option>
+            </select>
+          </div>
+          <div class="field"><label>Pontos / Milhas Usados <span style="color:var(--accent)">*</span></label><input type="text" id="f-pacote-pontos" oninput="formatMilhar(this)" placeholder="Ex: 250.000"/></div>
+        </div>
+        <div class="field" id="pacote-campo-parte-dinheiro" style="display:none"><label>Parte Paga em Dinheiro <span class="tag">R$</span> <span style="color:var(--accent)">*</span></label><input type="text" id="f-pacote-parte-dinheiro" oninput="formatMilhar(this)" placeholder="Ex: 1.250,00"/>
+          <span style="font-size:11px;color:var(--muted2)">O que saiu do bolso junto com os pontos. Entra no custo do cálculo da economia.</span>
+        </div>
+      </div>
+
+      <div class="sep" style="margin:10px 0 12px"></div>
+      <p data-ic style="font-size:10px;font-weight:700;color:var(--muted2);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px">📊 Comparativo — quanto custaria comprar separado</p>
+      <span style="display:block;font-size:11px;color:var(--muted2);margin-bottom:10px">Valor comum (tarifa pagante, fora do pacote) da passagem e da hospedagem, somando todos os viajantes. É a base do cálculo da economia.</span>
+      <div class="g3">
+        <div class="field"><label>Passagem Aérea Avulsa <span class="tag">R$</span></label><input type="text" id="f-pacote-valor-aereo" oninput="formatMilhar(this);calcPacoteAvulso()" placeholder="Ex: 6.200,00"/></div>
+        <div class="field"><label>Hospedagem Avulsa <span class="tag">R$</span></label><input type="text" id="f-pacote-valor-hotel" oninput="formatMilhar(this);calcPacoteAvulso()" placeholder="Ex: 4.800,00"/></div>
+        <div class="field"><label>Total Avulso <span class="tag">automático</span></label><input type="text" id="f-pacote-valor-avulso" placeholder="Calculado automaticamente" readonly style="opacity:.7"/></div>
       </div>
     </div>
 
@@ -4078,11 +4140,22 @@ function demandaClienteChange() {
 //  FORMULÁRIO
 // ══════════════════════════════════════════
 function onTipoChange(reprocessar) {
-  ['voo','hotel','carro','passeio','seguro'].forEach(function(t){
+  ['voo','hotel','carro','passeio','seguro','pacote'].forEach(function(t){
     document.getElementById('fields-'+t).style.display = 'none';
   });
   var tipo = document.getElementById('f-tipo') ? document.getElementById('f-tipo').value : '';
-  if (tipo) document.getElementById('fields-'+tipo).style.display = 'block';
+  var _pac = (tipo === 'pacote');
+  // Pacote = campos do voo + campos do hotel + bloco do pacote (pagamento e comparativo)
+  if (_pac) ['voo','hotel','pacote'].forEach(function(t){ document.getElementById('fields-'+t).style.display = 'block'; });
+  else if (tipo) document.getElementById('fields-'+tipo).style.display = 'block';
+  // No pacote o pagamento é do pacote inteiro: some o tipo de emissão próprio do voo e do hotel
+  ['field-voo-tipo-emissao','field-hotel-tipo-emissao','hotel-pagamento-sep'].forEach(function(id){
+    var el = document.getElementById(id); if (el) el.style.display = _pac ? 'none' : '';
+  });
+  if (_pac) {
+    if (getVal('f-tipo-emissao'))       { setVal('f-tipo-emissao', '');       onTipoEmissaoChange(); }
+    if (getVal('f-hotel-tipo-emissao')) { setVal('f-hotel-tipo-emissao', ''); onHotelTipoEmissaoChange(); }
+  }
   // Se há arquivo carregado e o usuário trocou o tipo manualmente, reanalisar
   if (reprocessar !== false && ativoArquivos.length && tipo) {
     var okEl = document.getElementById('upload-ok');
@@ -4110,6 +4183,7 @@ function limparForm() {
    'f-passeio-nome','f-passeio-dest','f-passeio-op','f-passeio-data','f-passeio-hora','f-passeio-pax','f-passeio-conf','f-passeio-valor',
    'f-seguradora','f-seguro-plano','f-seguro-apolice','f-seguro-cartao','f-seguro-inicio','f-seguro-fim','f-seguro-pax','f-seguro-modalidade','f-seguro-dias','f-seguro-territorio','f-seguro-cobertura','f-seguro-emergencia',
    'f-seguro-tipo-emissao','f-seguro-valor-dinheiro','f-seguro-valor-milhas','f-seguro-programa-milhas','f-seguro-valor-tarifa','f-seguro-valor-parte-dinheiro','f-seguro-valor-acumulo','f-seguro-programa-acumulo','f-seguro-fator-acumulo','f-seguro-milhas-acumulo','f-seguro-parceiro-acumulo',
+   'f-pacote-operadora','f-pacote-localizador','f-pacote-pax','f-pacote-tipo-emissao','f-pacote-valor','f-pacote-programa','f-pacote-pontos','f-pacote-parte-dinheiro','f-pacote-valor-aereo','f-pacote-valor-hotel','f-pacote-valor-avulso',
    'f-obs','f-demanda-assoc','f-viagem-assoc','f-atividade-assoc'].forEach(function(id){
     var el = document.getElementById(id); if (el) el.value='';
   });
@@ -4127,6 +4201,7 @@ function limparForm() {
   var btnCancelar = document.getElementById('btn-cancelar-edicao');
   if (btnCancelar) btnCancelar.style.display = 'none';
   onTipoChange(false);
+  onPacoteTipoEmissaoChange();
   selectSubtipo('transfer');
   var _chkIV = document.getElementById('f-transp-idavolta');
   if (_chkIV) _chkIV.checked = false;
@@ -4596,6 +4671,7 @@ function enviarAtivoParaIA(payload) {
   else if (tipoSel === 'carro') tipoCampos = 'transporte (transfer/traslado ou locação de carro)';
   else if (tipoSel === 'passeio') tipoCampos = 'passeio/atividade';
   else if (tipoSel === 'seguro') tipoCampos = 'seguro viagem / assistencia internacional';
+  else if (tipoSel === 'pacote') tipoCampos = 'pacote de viagem (passagem aérea + hospedagem no mesmo documento: preencha os campos do voo e os do hotel)';
   else tipoCampos = 'reserva de viagem';
 
   payload.tipoCampos = tipoCampos;
@@ -4787,7 +4863,8 @@ function aplicarDadosAtivo(d) {
   // vão para reserva.pdf ao salvar e preenchem o painel do PDF da reserva.
   window._pdfExtraido = pdfrDoExtraido(d);
 
-  if (d.tipo) { ssv('f-tipo', d.tipo); onTipoChange(false); }
+  var _ehPacote = (getVal('f-tipo') === 'pacote');
+  if (d.tipo && !_ehPacote) { ssv('f-tipo', d.tipo); onTipoChange(false); }
 
   // Setar campo IATA com exibição "GRU – São Paulo"
   function svIata(id, code) {
@@ -4892,6 +4969,9 @@ function aplicarDadosAtivo(d) {
   // Obs
   if (d.obs) sv('f-obs', d.obs);
 
+  // Pacote: a leitura pode ter preenchido o tipo de emissão do voo/hotel — no pacote ele é um só
+  if (_ehPacote) onTipoChange(false);
+
   reformatarCamposMilhar();
 }
 
@@ -4942,6 +5022,7 @@ function fmtPontos(n) {
 function calcularEconomia(r) {
   var vazio = { valor: 0, ref: 0, custo: 0, modo: null, detalhe: '' };
   if (!r) return vazio;
+  if (r.tipo === 'pacote') return calcularEconomiaPacote(r);
   var isLoc = (r.tipo === 'carro' && r.subtipo === 'locacao');
   if (r.tipo !== 'voo' && r.tipo !== 'hotel' && r.tipo !== 'seguro' && !isLoc) return vazio;
   var te = r.tipoEmissao || '';
@@ -5009,10 +5090,87 @@ function calcularEconomia(r) {
   return vazio;
 }
 
+// Pacote (aereo + hospedagem): economia = (passagem avulsa + hospedagem avulsa) − o que foi pago no pacote.
+// Custo: dinheiro = valor pago; milhas = pontos × valor do milheiro; pontos + dinheiro = os dois somados.
+function calcularEconomiaPacote(r) {
+  var vazio = { valor: 0, ref: 0, custo: 0, modo: null, detalhe: '' };
+  var refA = parseValorBR(r.valorAereoAvulso), refH = parseValorBR(r.valorHotelAvulso);
+  var ref = refA + refH;
+  if (!ref) return vazio;
+  var te = r.tipoEmissao || '', custo = 0, partes = [];
+  if (te === 'dinheiro') {
+    custo = parseValorBR(r.valorPacote);
+    if (!custo) return vazio;
+    partes.push('pacote R$ ' + fmtBRL(custo));
+  } else if (te === 'milhas' || te === 'pontos_dinheiro') {
+    var pts = parseValorBR(r.milhasTotal), vm = valorMilheiro(r.programa);
+    if (!pts || !vm) return vazio;
+    var cPts = pts / 1000 * vm;
+    custo = cPts;
+    partes.push(fmtPontos(pts) + ' ' + (r.programa || '') + ' a R$ ' + fmtBRL(vm) + '/mil (R$ ' + fmtBRL(cPts) + ')');
+    if (te === 'pontos_dinheiro') {
+      var din = parseValorBR(r.valorParteDinheiro) || 0;
+      custo += din;
+      if (din > 0) partes.push('R$ ' + fmtBRL(din) + ' em dinheiro');
+    }
+  } else return vazio;
+  return { valor: ref - custo, ref: ref, custo: custo, modo: 'pacote',
+    detalhe: 'Aéreo avulso R$ ' + fmtBRL(refA) + ' + hospedagem avulsa R$ ' + fmtBRL(refH) + ' − ' + partes.join(' − ') };
+}
+
+// O que foi pago no pacote: "R$ 8.900,00" · "250.000 pontos Livelo" · "180.000 pontos Smiles + R$ 1.250,00"
+function valorPagoPacote(r) {
+  if (!r || r.tipo !== 'pacote') return '';
+  var brl = function(v) { var n = parseValorBR(v); return n > 0 ? 'R$ ' + fmtBRL(n) : ''; };
+  var te = r.tipoEmissao || '';
+  if (te === 'dinheiro') return brl(r.valorPacote);
+  if ((te === 'milhas' || te === 'pontos_dinheiro') && r.milhasTotal) {
+    var parte = te === 'pontos_dinheiro' ? brl(r.valorParteDinheiro) : '';
+    return r.milhasTotal + ' pontos' + (r.programa ? ' ' + r.programa : '') + (parte ? ' + ' + parte : '');
+  }
+  return '';
+}
+
+// Titulo curto do pacote (atividade da viagem, listas): "📦 GRU ⇄ LIS · 10/01/2027 a 20/01/2027 · Hotel X"
+function tituloPacote(r) {
+  var ori = r.origem || '?', dst = r.destino || '?';
+  var dts = r.dataIda ? ' · ' + fmtDate(r.dataIda) + (r.dataVolta ? ' a ' + fmtDate(r.dataVolta) : '') : '';
+  return '📦 ' + ori + (r.dataVolta ? ' ⇄ ' : ' → ') + dst + dts + (r.hotelNome ? ' · ' + r.hotelNome : '');
+}
+
+// Para roteiro e listas que tratam voo e hotel separados: o pacote vira os dois.
+// (mesmo id; o "hotel" usa o destino do hotel)
+function expandirPacotes(lista) {
+  var out = [];
+  (lista || []).forEach(function(r){
+    if (!r || r.tipo !== 'pacote') { out.push(r); return; }
+    out.push(Object.assign({}, r, { tipo: 'voo', _pacote: true }));
+    out.push(Object.assign({}, r, { tipo: 'hotel', _pacote: true, destino: r.hotelDestino || r.destino, hotelConf: r.conf || '' }));
+  });
+  return out;
+}
+
+function onPacoteTipoEmissaoChange() {
+  var te = getVal('f-pacote-tipo-emissao');
+  var _pd = (te === 'pontos_dinheiro');
+  var d = document.getElementById('pacote-campos-dinheiro'); if (d) d.style.display = te === 'dinheiro' ? '' : 'none';
+  var m = document.getElementById('pacote-campos-milhas');   if (m) m.style.display = (te === 'milhas' || _pd) ? '' : 'none';
+  var p = document.getElementById('pacote-campo-parte-dinheiro'); if (p) p.style.display = _pd ? '' : 'none';
+  if (te !== 'dinheiro') setVal('f-pacote-valor', '');
+  if (te !== 'milhas' && !_pd) { setVal('f-pacote-programa', ''); setVal('f-pacote-pontos', ''); }
+  if (!_pd) setVal('f-pacote-parte-dinheiro', '');
+}
+
+function calcPacoteAvulso() {
+  var a = parseValorBR(getVal('f-pacote-valor-aereo')), h = parseValorBR(getVal('f-pacote-valor-hotel'));
+  setVal('f-pacote-valor-avulso', (a || h) ? fmtBRL(a + h) : '');
+}
+
 // O que foi efetivamente pago no voo, ja com a unidade, conforme o tipo de emissao:
 //  milhas -> "150.000 milhas Smiles" · pontos + dinheiro -> "90.000 milhas Smiles + R$ 1.250,00" · balcao / dinheiro / dinheiro c/ acumulo -> "R$ 6.400,00"
 // Alimenta {{valor_pago}}.
 function valorPagoVoo(r) {
+  if (r && r.tipo === 'pacote') return valorPagoPacote(r);
   if (!r || r.tipo !== 'voo') return '';
   var te = r.tipoEmissao || '';
   var brl = function(v) { var n = parseValorBR(v); return n > 0 ? 'R$ ' + fmtBRL(n) : ''; };
@@ -5132,6 +5290,42 @@ function coletarReservaDoForm(id) {
       valor: getVal('f-tipo-emissao') === 'balcao' ? (getVal('f-valor-balcao') || getVal('f-valor')) : getVal('f-valor'),
       // Base do valor da tarifa pagante informada: 'pax' (padrao) ou 'total'
       tarifaBase: (getVal('f-tipo-emissao') === 'balcao' ? getVal('f-tarifa-base-balcao') : getVal('f-tarifa-base')) || 'pax',
+    });
+  } else if (tipo === 'pacote') {
+    Object.assign(res, {
+      // Aéreo (mesmos campos da passagem — lembretes e check-in funcionam igual)
+      origem: getVal('f-origem'), destino: getVal('f-destino'),
+      dataIda: getVal('f-data-ida'),
+      dataChegadaIda: getVal('f-data-chegada-ida'),
+      ciaIda: getCias('ida'), nvooIda: getVal('f-nvoo-ida'),
+      horaPartida: getVal('f-hora-partida'), horaChegada: getVal('f-hora-chegada'),
+      conexao: getVal('f-conexao'),
+      dataVolta: getVal('f-data-volta'),
+      dataChegadaVolta: getVal('f-data-chegada-volta'),
+      ciaVolta: getCias('volta'), nvooVolta: getVal('f-nvoo-volta'),
+      origemVolta: getVal('f-origem-volta'),
+      destinoVolta: getVal('f-destino-volta'),
+      horaPartidaVolta: getVal('f-hora-partida-volta'), horaChegadaVolta: getVal('f-hora-chegada-volta'),
+      conexaoVolta: getVal('f-conexao-volta'),
+      classe: getVal('f-classe'), pnr: getVal('f-pnr'),
+      passageiros: parsePassageiros(getVal('f-passageiros')),
+      // Hospedagem (destino do hotel separado do destino do voo)
+      hotelNome: getVal('f-hotel-nome'), hotelDestino: getVal('f-hotel-destino'),
+      checkin: getVal('f-checkin'), checkout: getVal('f-checkout'),
+      noites: getVal('f-noites'),
+      conf: getVal('f-hotel-conf'),
+      hospedes: getVal('f-hotel-hospedes') || getVal('f-pacote-pax'),
+      // Pacote
+      pacoteOperadora: getVal('f-pacote-operadora'),
+      pacoteLocalizador: getVal('f-pacote-localizador'),
+      pax: getVal('f-pacote-pax'),
+      tipoEmissao: getVal('f-pacote-tipo-emissao'),
+      valorPacote: getVal('f-pacote-tipo-emissao') === 'dinheiro' ? getVal('f-pacote-valor') : '',
+      programa: getVal('f-pacote-programa'),
+      milhasTotal: getVal('f-pacote-pontos'),
+      valorParteDinheiro: getVal('f-pacote-tipo-emissao') === 'pontos_dinheiro' ? getVal('f-pacote-parte-dinheiro') : '',
+      valorAereoAvulso: getVal('f-pacote-valor-aereo'),
+      valorHotelAvulso: getVal('f-pacote-valor-hotel'),
     });
   } else if (tipo === 'hotel') {
     Object.assign(res, {
@@ -5291,8 +5485,8 @@ function salvarReserva(cb) {
   if (!tipo) { showToast('⚠️ Selecione o tipo de reserva', 'err'); _cb(false); return; }
   if (!cliente) { showToast('⚠️ Selecione o cliente', 'err'); _cb(false); return; }
 
-  // Validações específicas para voo
-  if (tipo === 'voo') {
+  // Validações específicas para voo (o pacote tem o mesmo aéreo)
+  if (tipo === 'voo' || tipo === 'pacote') {
     // Ida — obrigatórios
     if (!getVal('f-origem'))         { showToast('⚠️ Informe a Origem do voo de ida', 'err'); _cb(false); return; }
     if (!getVal('f-destino'))        { showToast('⚠️ Informe o Destino do voo de ida', 'err'); _cb(false); return; }
@@ -5300,8 +5494,8 @@ function salvarReserva(cb) {
     if (!getVal('f-hora-partida'))   { showToast('⚠️ Informe o Horário de Partida da ida', 'err'); _cb(false); return; }
     if (!getVal('f-data-chegada-ida')) { showToast('⚠️ Informe a Data de Chegada da ida', 'err'); _cb(false); return; }
     if (!getVal('f-hora-chegada'))   { showToast('⚠️ Informe o Horário de Chegada da ida', 'err'); _cb(false); return; }
-    if (!getVal('f-tipo-emissao'))   { showToast('⚠️ Informe o Tipo de Emissão', 'err'); _cb(false); return; }
-    if (getVal('f-tipo-emissao') === 'pontos_dinheiro') {
+    if (tipo === 'voo' && !getVal('f-tipo-emissao')) { showToast('⚠️ Informe o Tipo de Emissão', 'err'); _cb(false); return; }
+    if (tipo === 'voo' && getVal('f-tipo-emissao') === 'pontos_dinheiro') {
       if (!getVal('f-programa'))      { showToast('⚠️ Informe o Programa da Emissão', 'err'); _cb(false); return; }
       if (!getVal('f-milhas-total'))  { showToast('⚠️ Informe a quantidade de pontos/milhas gastos', 'err'); _cb(false); return; }
       if (!getVal('f-valor-parte-dinheiro')) { showToast('⚠️ Informe a parte paga em dinheiro', 'err'); _cb(false); return; }
@@ -5324,6 +5518,18 @@ function salvarReserva(cb) {
       if (!_vHoraCheg) { showToast('⚠️ Informe o Horário de Chegada da volta', 'err'); _cb(false); return; }
       if (!_vCia)      { showToast('⚠️ Informe a Cia Aérea da volta', 'err'); _cb(false); return; }
     }
+  }
+
+  if (tipo === 'pacote') {
+    if (!getVal('f-hotel-nome'))  { showToast('⚠️ Informe o Nome do Hotel do pacote', 'err'); _cb(false); return; }
+    if (!getVal('f-checkin'))     { showToast('⚠️ Informe o Check-in do hotel', 'err'); _cb(false); return; }
+    if (!getVal('f-checkout'))    { showToast('⚠️ Informe o Check-out do hotel', 'err'); _cb(false); return; }
+    if (!getVal('f-pacote-pax'))  { showToast('⚠️ Informe o total de viajantes do pacote', 'err'); _cb(false); return; }
+    var _tePac = getVal('f-pacote-tipo-emissao');
+    if (!_tePac) { showToast('⚠️ Informe como o pacote foi pago (Tipo de Emissão)', 'err'); _cb(false); return; }
+    if (_tePac === 'dinheiro' && !getVal('f-pacote-valor')) { showToast('⚠️ Informe o valor pago no pacote', 'err'); _cb(false); return; }
+    if (_tePac !== 'dinheiro' && (!getVal('f-pacote-programa') || !getVal('f-pacote-pontos'))) { showToast('⚠️ Informe o programa e os pontos usados no pacote', 'err'); _cb(false); return; }
+    if (_tePac === 'pontos_dinheiro' && !getVal('f-pacote-parte-dinheiro')) { showToast('⚠️ Informe a parte paga em dinheiro', 'err'); _cb(false); return; }
   }
 
   if (tipo === 'seguro') {
@@ -5386,6 +5592,7 @@ function salvarReserva(cb) {
           // Sobrescrever título com dados da reserva (igual ao fluxo pela tela de viagem)
           var tituloGerado = (function(r) {
             if (!r) return '';
+            if (r.tipo === 'pacote') return tituloPacote(r);
             if (r.tipo === 'voo') {
               var ori = r.origem || '?', dst = r.destino || '?';
               var dIda = r.dataIda ? ' · ' + fmtDate(r.dataIda) : '';
@@ -5426,6 +5633,8 @@ function salvarReserva(cb) {
           nomeAtiv = 'Passeio/Atividade'; iconAtiv = '🎯';
         } else if (res.tipo === 'seguro') {
           nomeAtiv = 'Seguro Viagem'; iconAtiv = '🛡️';
+        } else if (res.tipo === 'pacote') {
+          nomeAtiv = 'Pacote (aéreo + hotel)'; iconAtiv = '📦';
         }
         // Calcular pos cronológico para inserir na posição correta
         var _dataRes = res.dataIda || res.checkin || res.retData || res.dataTransfer || res.dataPasseio || res.seguroInicio || '';
@@ -5459,6 +5668,7 @@ function salvarReserva(cb) {
           nome: nomeAtiv,
           titulo: (function(r){
             if (!r) return '';
+            if (r.tipo === 'pacote') return tituloPacote(r);
             if (r.tipo === 'voo') {
               var ori = r.origem || '?', dst = r.destino || '?';
               var dIda = r.dataIda ? ' · ' + fmtDate(r.dataIda) : '';
@@ -5567,9 +5777,9 @@ function salvarReserva(cb) {
 // ══════════════════════════════════════════
 //  RENDER RESERVAS
 // ══════════════════════════════════════════
-var TIPO_LABEL = { voo:'✈️ Voo', hotel:'🏨 Hotel', carro:'🚐 Transporte', passeio:'🎯 Passeio', seguro:'🛡️ Seguro' };
+var TIPO_LABEL = { voo:'✈️ Voo', hotel:'🏨 Hotel', carro:'🚐 Transporte', passeio:'🎯 Passeio', seguro:'🛡️ Seguro', pacote:'📦 Pacote' };
 var SUBTIPO_ICON = { transfer:'🚐', trem:'🚆', onibus:'🚌', ferry:'⛴️', locacao:'🚗' };
-var TIPO_CLASS = { voo:'type-voo', hotel:'type-hotel', carro:'type-carro', passeio:'type-passeio', seguro:'type-seguro' };
+var TIPO_CLASS = { voo:'type-voo', hotel:'type-hotel', carro:'type-carro', passeio:'type-passeio', seguro:'type-seguro', pacote:'type-pacote' };
 
 function abreviarLocal(s) {
   if (!s) return '?';
@@ -5582,6 +5792,10 @@ function abreviarLocal(s) {
 }
 
 function resTitle(r) {
+  if (r.tipo==='pacote') {
+    var idaP = (r.origem||'?') + (r.dataVolta ? ' ⇄ ' : ' → ') + (r.destino||'?');
+    return 'Pacote · ' + idaP + (r.hotelNome ? ' · ' + r.hotelNome : '');
+  }
   if (r.tipo==='voo') {
     var ida = (r.origem||'?') + ' → ' + (r.destino||'?');
     var volta = r.dataVolta ? ' / ' + (r.origemVolta||r.destino||'?') + ' → ' + (r.destinoVolta||r.origem||'?') : '';
@@ -5602,6 +5816,26 @@ function resTitle(r) {
 }
 
 function resCols(r) {
+  if (r.tipo==='pacote') {
+    var colsP = [
+      ['Cliente', toTitleCase(r.cliente)],
+      ['Ida', (r.origem||'?')+' → '+(r.destino||'?')+' · '+fmtDate(r.dataIda)+(r.horaPartida?' '+r.horaPartida:'')],
+    ];
+    if (r.dataVolta) colsP.push(['Volta', (r.origemVolta||r.destino||'?')+' → '+(r.destinoVolta||r.origem||'?')+' · '+fmtDate(r.dataVolta)+(r.horaPartidaVolta?' '+r.horaPartidaVolta:'')]);
+    colsP.push(['Cia Aérea', r.ciaIda||null]);
+    colsP.push(['Hotel', r.hotelNome||null]);
+    colsP.push(['Hospedagem', fmtDate(r.checkin)+' a '+fmtDate(r.checkout)]);
+    colsP.push(['Operadora', r.pacoteOperadora||null]);
+    colsP.push(['Localizador do pacote', r.pacoteLocalizador||null]);
+    colsP.push(['Localizador do voo', r.pnr||null]);
+    colsP.push(['Confirmação do hotel', r.conf||null]);
+    var _pagoP = valorPagoPacote(r);
+    if (_pagoP) colsP.push(['Pago no pacote', _pagoP]);
+    var _avA = parseValorBR(r.valorAereoAvulso), _avH = parseValorBR(r.valorHotelAvulso);
+    if (_avA || _avH) colsP.push(['Avulso (aéreo + hotel)', 'R$ '+fmtBRL(_avA)+' + R$ '+fmtBRL(_avH)+' = R$ '+fmtBRL(_avA+_avH)]);
+    if (r.passageiros && r.passageiros.length) colsP.push(['Passageiros (emissão)', passageirosTexto(r.passageiros).replace(/\n/g, ' · ')]);
+    return colsP;
+  }
   if (r.tipo==='voo') {
     var cols = [
       ['Cliente', toTitleCase(r.cliente)],
@@ -5727,6 +5961,7 @@ function dataISO(d) { return d ? String(d).trim().slice(0,10) : ''; }
 function resDatas(r) {
   var ini = '', fim = '';
   if (r.tipo === 'voo')          { ini = r.dataIda;                    fim = r.dataVolta; }
+  else if (r.tipo === 'pacote')  { ini = r.dataIda || r.checkin;       fim = r.dataVolta || r.checkout; }
   else if (r.tipo === 'hotel')   { ini = r.checkin;                    fim = r.checkout;  }
   else if (r.tipo === 'carro')   { ini = r.retData || r.transferData;  fim = r.devData;   }
   else if (r.tipo === 'passeio') { ini = r.dataPasseio;                fim = '';          }
@@ -5738,7 +5973,7 @@ function resDatas(r) {
 
 // Rotulo da data final conforme o tipo de reserva
 function resLabelFim(r) {
-  return r.tipo === 'voo'    ? 'Volta'
+  return (r.tipo === 'voo' || r.tipo === 'pacote') ? 'Volta'
        : r.tipo === 'hotel'  ? 'Check-out'
        : r.tipo === 'carro'  ? 'Devolucao'
        : r.tipo === 'seguro' ? 'Fim da vigencia'
@@ -5770,7 +6005,7 @@ function renderReservas() {
   var list = reservas.filter(function(r){
     var matchTipo = activeFilter === 'todos' || activeFilter === 'passadas' || r.tipo === activeFilter;
     // Busca também por localizador (pnr/conf), id da reserva e PDF (bilhetes)
-    var matchQ = !q || [r.cliente, resTitle(r), r.pnr, r.conf, r.id].some(function(v){ return _nb(v).includes(q); });
+    var matchQ = !q || [r.cliente, resTitle(r), r.pnr, r.conf, r.pacoteLocalizador, r.id].some(function(v){ return _nb(v).includes(q); });
     // Datas de inicio e fim (helper resDatas).
     // Uma reserva so e "passada" quando a data FINAL ja passou.
     var _dt     = resDatas(r);
@@ -5833,7 +6068,7 @@ function renderReservas() {
         ? '<span class="urgente-badge">🔴 ' + _prefixo + (diasRestantes === 0 ? (_prefixo ? 'hoje!' : 'Hoje!') : diasRestantes === 1 ? (_prefixo ? 'amanhã!' : 'Amanhã!') : (_prefixo ? 'em ' : 'Em ') + diasRestantes + ' dias') + '</span>'
         : '';
       var icon = ((r.tipo==='carro' && r.subtipo && SUBTIPO_ICON[r.subtipo]) || TIPO_LABEL[r.tipo].split(' ')[0]);
-      var loc = r.pnr || r.conf || '—';
+      var loc = (r.tipo === 'pacote' && r.pacoteLocalizador) || r.pnr || r.conf || '—';
 
       var detalhe = '<div class="res-card-body" style="grid-template-columns:' + resGridCols(r, cols) + ';gap:0">'
         + cols.filter(function(c){ return c[1] !== null && c[1] !== undefined && c[1] !== ''; })
@@ -5895,7 +6130,7 @@ function updateStats(lista) {
   document.getElementById('stat-total').textContent  = src.length;
   document.getElementById('stat-voo').textContent    = src.filter(function(r){ return r.tipo==='voo';     }).length;
   document.getElementById('stat-hotel').textContent  = src.filter(function(r){ return r.tipo==='hotel';   }).length;
-  document.getElementById('stat-outros').textContent = src.filter(function(r){ return r.tipo==='carro'||r.tipo==='passeio'||r.tipo==='seguro'; }).length;
+  document.getElementById('stat-outros').textContent = src.filter(function(r){ return r.tipo==='carro'||r.tipo==='passeio'||r.tipo==='seguro'||r.tipo==='pacote'; }).length;
 }
 
 function toggleRes(id) {
@@ -6048,6 +6283,38 @@ function preencherFormReserva(r, modo) {
     setVal('f-hotel-programa-acumulo',r.programaAcumulo||'');
     setVal('f-hotel-parceiro-acumulo',r.parceiroAcumulo||'');
     onHotelTipoEmissaoChange();
+  } else if (r.tipo==='pacote'){
+    setVal('f-origem',r.origem); setVal('f-destino',r.destino);
+    setVal('f-data-ida',r.dataIda);
+    setVal('f-data-chegada-ida',r.dataChegadaIda||'');
+    setCias('ida',r.ciaIda); setVal('f-nvoo-ida',r.nvooIda);
+    setVal('f-hora-partida',r.horaPartida); setVal('f-hora-chegada',r.horaChegada);
+    setVal('f-conexao',r.conexao||'');
+    setVal('f-data-volta',r.dataVolta);
+    setVal('f-data-chegada-volta',r.dataChegadaVolta||'');
+    setCias('volta',r.ciaVolta); setVal('f-nvoo-volta',r.nvooVolta);
+    setVal('f-origem-volta',r.origemVolta||'');
+    setVal('f-destino-volta',r.destinoVolta||'');
+    setVal('f-hora-partida-volta',r.horaPartidaVolta); setVal('f-hora-chegada-volta',r.horaChegadaVolta);
+    setVal('f-conexao-volta',r.conexaoVolta||'');
+    autoDataChegada('ida'); autoDataChegada('volta');
+    setVal('f-classe',r.classe); setVal('f-pnr',r.pnr);
+    setVal('f-passageiros', passageirosTexto(r.passageiros));
+    setVal('f-hotel-nome',r.hotelNome); setVal('f-hotel-destino',r.hotelDestino||'');
+    setVal('f-checkin',r.checkin); setVal('f-checkout',r.checkout);
+    setVal('f-noites',r.noites||''); setVal('f-hotel-conf',r.conf||'');
+    setVal('f-hotel-hospedes',r.hospedes||'');
+    setVal('f-pacote-operadora',r.pacoteOperadora||'');
+    setVal('f-pacote-localizador',r.pacoteLocalizador||'');
+    setVal('f-pacote-pax',r.pax||'');
+    setVal('f-pacote-tipo-emissao',r.tipoEmissao||''); onPacoteTipoEmissaoChange();
+    setVal('f-pacote-valor',r.valorPacote||'');
+    setVal('f-pacote-programa',r.programa||'');
+    setVal('f-pacote-pontos',r.milhasTotal||'');
+    setVal('f-pacote-parte-dinheiro',r.valorParteDinheiro||'');
+    setVal('f-pacote-valor-aereo',r.valorAereoAvulso||'');
+    setVal('f-pacote-valor-hotel',r.valorHotelAvulso||'');
+    calcPacoteAvulso();
   } else if (r.tipo==='carro'){
     selectSubtipo(r.subtipo || 'transfer');
     setVal('f-locadora',r.locadora);
@@ -6187,6 +6454,7 @@ function duplicarReserva(id) {
   // Foco no campo de localizador do tipo correspondente (campo que normalmente muda)
   setTimeout(function(){
     var campo = r.tipo === 'voo'     ? 'f-pnr'
+              : r.tipo === 'pacote'  ? 'f-pacote-localizador'
               : r.tipo === 'hotel'   ? 'f-hotel-conf'
               : r.tipo === 'passeio' ? 'f-passeio-conf'
               : r.tipo === 'seguro'  ? 'f-seguro-apolice'
@@ -7913,10 +8181,47 @@ var VARS_RESERVA = [
   { label: '{{disp_obs}}',               desc: 'Alerta de disponibilidade: observacao livre (some se vazia)' },
 ];
 
+// Modelos que o painel acrescenta sozinho em modelos.json quando ainda não há
+// nenhum do assunto (ex.: pacote). Só semeia com a lista carregada de verdade
+// (lista vazia = falha de leitura: gravar apagaria todos os modelos).
+var MODELOS_SEMENTE = [
+  { id: 'MOD-PACOTE-CONFIRMACAO', prefixo: 'Pacote', nome: 'Pacote · Confirmação (aéreo + hospedagem)', modo: 'manual', texto:
+      'Olá, {{primeiro_nome}}! 👋\n\n'
+    + 'Seu pacote está confirmado! 🎉📦\n\n'
+    + '🏢 Operadora: {{pacote_operadora}}\n'
+    + '🔖 Localizador do pacote: {{pacote_localizador}}\n\n'
+    + '✈️ *Passagem aérea* — localizador {{pnr}}\n'
+    + '🛫 Ida: {{data_ida}} às {{hora_partida}} · {{origem}} → {{destino}} ({{cia}} {{nvoo_ida}})\n'
+    + '🛬 Volta: {{data_volta}} às {{hora_partida_volta}} · {{origem_volta}} → {{destino_volta}} ({{cia_volta}} {{nvoo_volta}})\n\n'
+    + '🏨 *Hospedagem* — {{hotel}}\n'
+    + '📍 {{hotel_destino}}\n'
+    + '📅 Check-in {{checkin}} · Check-out {{checkout}} ({{noites}} noites)\n'
+    + '🔖 Confirmação: {{conf}}\n\n'
+    + '👥 Viajantes: {{pax}}\n\n'
+    + '💰 *Quanto custaria comprar separado*\n'
+    + '✈️ Passagem aérea: R$ {{pacote_valor_aereo}}\n'
+    + '🏨 Hospedagem: R$ {{pacote_valor_hotel}}\n'
+    + '➡️ Total avulso: R$ {{pacote_valor_avulso}}\n\n'
+    + '💳 Pago no pacote: {{pacote_valor_pago}}\n'
+    + '💚 *Economia com a estratégia: R$ {{economia}}*\n\n'
+    + 'Qualquer dúvida, é só chamar! 🙌' }
+];
+function semearModelos() {
+  if (!Array.isArray(modelos) || !modelos.length) return false;
+  var novos = MODELOS_SEMENTE.filter(function(s){
+    var _pfx = s.prefixo.toLowerCase();
+    return !modelos.some(function(m){ return m.id === s.id || String(m.nome||'').trim().toLowerCase().indexOf(_pfx) === 0; });
+  });
+  if (!novos.length) return false;
+  novos.forEach(function(s){ modelos.push({ id: s.id, nome: s.nome, texto: s.texto, modo: s.modo }); });
+  saveModelos();
+  return true;
+}
+
 function loadModelos(cb) {
   fetch('https://cdv-proxy-production.up.railway.app/concierge/modelos')
     .then(function(r){ return r.json(); })
-    .then(function(d){ modelos = d.data || []; renderModelosLista(); if (cb) cb(); })
+    .then(function(d){ modelos = d.data || []; semearModelos(); renderModelosLista(); if (cb) cb(); })
     .catch(function(e){ console.error('[loadModelos]', e); modelos = []; if (cb) cb(); });
 }
 function saveModelos() {
@@ -8356,7 +8661,8 @@ function populateDispararReservas(nome, mod) {
   list.forEach(function(r){
     var opt = document.createElement('option');
     opt.value = r.id;
-    var label = r.tipo==='voo' ? (r.origem||'?')+'→'+(r.destino||'?')+' '+fmtDate(r.dataIda)
+    var label = r.tipo==='pacote' ? (r.origem||'?')+'⇄'+(r.destino||'?')+' + '+(r.hotelNome||'hotel')+' '+fmtDate(r.dataIda)
+              : r.tipo==='voo' ? (r.origem||'?')+'→'+(r.destino||'?')+' '+fmtDate(r.dataIda)
               : r.tipo==='hotel' ? (r.hotelNome||r.destino||'Hotel')+' '+fmtDate(r.checkin)
               : r.tipo==='carro' ? (r.subtipo==='transfer'?(r.retLocal||'?')+'→'+(r.devLocal||'?'):(r.locadora||'Carro'))+' '+fmtDate(r.retData)
               : r.tipo==='seguro' ? (r.seguradora||'Seguro')+' '+fmtDate(r.seguroInicio)
@@ -8887,6 +9193,18 @@ function resolverVariaveis(texto, cli, res, extras) {
     txt = rv(txt, 'hotel', res.hotelNome);
     txt = rv(txt, 'checkin', fmtDate(res.checkin));
     txt = rv(txt, 'checkout', fmtDate(res.checkout));
+    // ── Pacote (aéreo + hospedagem) ──
+    var _pac = res.tipo === 'pacote';
+    var _pacA = parseValorBR(res.valorAereoAvulso), _pacH = parseValorBR(res.valorHotelAvulso);
+    txt = rv(txt, 'pacote_operadora',    _pac ? (res.pacoteOperadora||'') : '');
+    txt = rv(txt, 'pacote_localizador',  _pac ? (res.pacoteLocalizador||'') : '');
+    txt = rv(txt, 'pacote_valor_pago',   _pac ? valorPagoPacote(res) : '');
+    txt = rv(txt, 'pacote_valor_aereo',  _pac && _pacA ? fmtBRL(_pacA) : '');
+    txt = rv(txt, 'pacote_valor_hotel',  _pac && _pacH ? fmtBRL(_pacH) : '');
+    txt = rv(txt, 'pacote_valor_avulso', _pac && (_pacA || _pacH) ? fmtBRL(_pacA + _pacH) : '');
+    txt = rv(txt, 'hotel_destino', localDe(_pac ? (res.hotelDestino||res.destino) : (res.tipo==='hotel' ? res.destino : '')));
+    var _noites = parseInt(res.noites, 10) || ((res.checkin && res.checkout) ? Math.round((new Date(dataISO(res.checkout)+'T12:00:00') - new Date(dataISO(res.checkin)+'T12:00:00')) / 86400000) : 0);
+    txt = rv(txt, 'noites', _noites > 0 ? String(_noites) : '');
     txt = rv(txt, 'conf', res.conf||res.hotelConf);
     txt = rv(txt, 'acumulo_programa', res.programaAcumulo||res.programaAcumuloVoo||'');
     txt = rv(txt, 'acumulo_milhas',   res.milhasAcumulo||'');
@@ -10607,6 +10925,7 @@ function confirmarVinculo() {
         var res = reservas.find(function(r){ return r.id === reservaId; });
         if (res) v.atividades[realIdx].titulo = (function(r){
             if (!r) return '';
+            if (r.tipo === 'pacote') return tituloPacote(r);
             if (r.tipo === 'voo') {
               var ori = r.origem || '?', dst = r.destino || '?';
               var dIda = r.dataIda ? ' · ' + fmtDate(r.dataIda) : '';
@@ -10957,6 +11276,7 @@ function abrirPdfReserva(resId) {
   if (!window.PdfReserva) { showToast('❌ Gerador de PDF não carregou — recarregue a página', 'err'); return; }
   var r = reservas.find(function (x) { return x.id === resId; });
   if (!r) return;
+  if (r.tipo === 'pacote') { showToast('ℹ️ O PDF do pacote ainda não tem layout próprio', 'err'); return; }
   var op = PdfReserva.opcoesPadrao(r);
   _pdfr.id = resId; _pdfr.r = r; _pdfr.op = op;
   var ehVoo = r.tipo === 'voo', ehHotel = r.tipo === 'hotel', ehPasseio = r.tipo === 'passeio';
@@ -11167,6 +11487,7 @@ function pdfrDoExtraido(d) {
 function enviarPdfReservaAuto(resId, grupo) {
   var r = reservas.find(function (x) { return x.id === resId; });
   if (!r || !window.PdfReserva || !grupo) return;
+  if (r.tipo === 'pacote') return; // PDF do pacote ainda não tem layout próprio
   PdfReserva.gerarPDF(r, PdfReserva.opcoesPadrao(r), pdfrCtx()).then(function (arq) {
     enviarWhatsApp(grupo, '📄 Comprovante da reserva com todos os detalhes.', null, { base64: arq.base64, mime: 'application/pdf', nome: arq.nome, ehImagem: false });
   }).catch(function (e) { showToast('❌ PDF não enviado — ' + (e && e.message || e), 'err'); });
@@ -12254,7 +12575,7 @@ function rgGerarPrevia(v) {
   if (!previewEl || !contentEl) return;
 
   loadReservas();
-  var resViagem = reservas.filter(function(r){ return rgPertenceViagem(r, v); });
+  var resViagem = expandirPacotes(reservas.filter(function(r){ return rgPertenceViagem(r, v); }));
 
   // Montar timeline de eventos ordenada por data
   var eventos = [];
@@ -12401,7 +12722,7 @@ function rgViajantes(v) {
 
 function rgExtrairDestino(v) {
   loadReservas();
-  var voos = reservas.filter(function(r){ return r.tipo==='voo' && rgPertenceViagem(r,v); });
+  var voos = expandirPacotes(reservas.filter(function(r){ return rgPertenceViagem(r,v); })).filter(function(r){ return r.tipo==='voo'; });
   if (!voos.length) return '';
   // Preferir o destino do voo internacional de ida (destino fora do Brasil)
   var iatasBR = ['CNF','GRU','GIG','SSA','FOR','REC','BSB','CWB','POA','BEL','MAO','NAT','MCZ','AJU','THE','VCP','CGH','SDU','CGR','CGB','PMW','PVH','MCP','BVB','GYN','IOS','IMP','JOI','LDB','MCP','MGF','MOC','NVT','PHB','PNZ','PPB','QPS','REC','SAO','SLZ','THE','UDI','VDC','XAP'];
@@ -12432,7 +12753,7 @@ function rgMontarDias(v) {
     if (!data && a.reservaId) {
       var res = reservas.find(function(r){ return r.id===a.reservaId; });
       if (res) {
-        if (res.tipo==='voo') data = res.dataIda || '';
+        if (res.tipo==='voo' || res.tipo==='pacote') data = res.dataIda || res.checkin || '';
         else if (res.tipo==='hotel') data = res.checkin || '';
         else if (res.tipo==='carro') data = res.retData || '';
         else if (res.tipo==='passeio') data = res.dataPasseio || '';
@@ -12463,6 +12784,7 @@ function rgMontarDias(v) {
 }
 
 function rgResNome(res) {
+  if (res.tipo==='pacote') return tituloPacote(res);
   if (res.tipo==='voo') return '✈️ '+res.origem+' → '+res.destino;
   if (res.tipo==='hotel') return '🏨 '+(res.hotelNome||res.destino);
   if (res.tipo==='carro') { var ic4={transfer:'🚐',trem:'🚆',onibus:'🚌',ferry:'⛴️',locacao:'🚗'}[res.subtipo]||'🚐'; return res.subtipo==='locacao'?ic4+' '+res.locadora:ic4+' '+abreviarLocal(res.retLocal)+(res.voltaData?' ⇄ ':' → ')+abreviarLocal(res.devLocal); }
@@ -12566,7 +12888,7 @@ function rgMontarDataObj() {
   var heroImage = document.getElementById('rg-hero').value.trim();
   var subtitulo = document.getElementById('rg-subtitulo').value.trim();
   var eyebrow = document.getElementById('rg-eyebrow').value.trim();
-  var resViagem = reservas.filter(function(r){ return rgPertenceViagem(r,v); });
+  var resViagem = expandirPacotes(reservas.filter(function(r){ return rgPertenceViagem(r,v); }));
   var voos = resViagem.filter(function(r){ return r.tipo==='voo'; });
   var hoteis = resViagem.filter(function(r){ return r.tipo==='hotel'; });
   var carros = resViagem.filter(function(r){ return r.tipo==='carro'; });

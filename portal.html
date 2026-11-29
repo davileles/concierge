@@ -773,6 +773,16 @@ function resCols(r) {
     if(r.dataVolta) cols.push({label:'Data volta',val:fmtDate(r.dataVolta)+(r.horaPartidaVolta?' · '+r.horaPartidaVolta:'')});
     if(r.ciaIda||r.cia) cols.push({label:'Cia aérea',val:r.ciaIda||r.cia});
     if(r.pnr) cols.push({label:'Localizador',val:r.pnr});
+  } else if(r.tipo==='pacote'){
+    cols=[{label:'Trecho ida',val:(r.origem||'?')+' → '+(r.destino||'?')},
+          {label:'Data',val:fmtDate(r.dataIda)+(r.horaPartida?' · '+r.horaPartida:'')}];
+    if(r.dataVolta) cols.push({label:'Data volta',val:fmtDate(r.dataVolta)+(r.horaPartidaVolta?' · '+r.horaPartidaVolta:'')});
+    if(r.pnr) cols.push({label:'Localizador do voo',val:r.pnr});
+    cols.push({label:'Hotel',val:r.hotelNome||null});
+    cols.push({label:'Hospedagem',val:fmtDate(r.checkin)+' a '+fmtDate(r.checkout)});
+    if(r.conf) cols.push({label:'Confirmação do hotel',val:r.conf});
+    if(r.pacoteOperadora) cols.push({label:'Operadora',val:r.pacoteOperadora});
+    if(r.pacoteLocalizador) cols.push({label:'Localizador do pacote',val:r.pacoteLocalizador});
   } else if(r.tipo==='hotel'){
     cols=[{label:'Hotel',val:r.hotelNome||null},{label:'Check-in',val:fmtDate(r.checkin)},{label:'Check-out',val:fmtDate(r.checkout)}];
     if(r.conf) cols.push({label:'Confirmação',val:r.conf});

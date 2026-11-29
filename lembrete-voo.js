@@ -235,7 +235,7 @@ function resolverDataHora(gatilho, horaRef, res, viagem) {
     case 'voo_ida_d':    return { data: res?.dataIda,       hora: ref,                              tipo: 'voo',    local: res?.origem };
     case 'voo_volta_dt': return { data: res?.dataVolta,     hora: res?.horaPartidaVolta || '00:00', tipo: 'voo',    local: res?.origemVolta || res?.destino };
     case 'voo_volta_d':  return { data: res?.dataVolta,     hora: ref,                              tipo: 'voo',    local: res?.origemVolta || res?.destino };
-    case 'checkin':      return { data: res?.checkin,       hora: ref,                              tipo: 'hotel',  local: res?.destino };
+    case 'checkin':      return { data: res?.checkin,       hora: ref,                              tipo: 'hotel',  local: res?.hotelDestino || res?.destino };
     case 'seguro_inicio':return { data: res?.seguroInicio,  hora: ref,                              tipo: 'seguro', local: null };
     case 'seguro_fim':   return { data: res?.seguroFim,     hora: ref,                              tipo: 'seguro', local: null };
     case 'viagem':       return { data: viagem?.dataInicio || viagem?.inicio, hora: ref,                              tipo: 'viagem', local: null };
@@ -257,7 +257,7 @@ function resolverPrimeiroVoo(viagem, reservasMap) {
 
   for (const rid of voosIds) {
     const res = reservasMap[rid];
-    if (!res || res.tipo !== 'voo' || !res.dataIda) continue;
+    if (!res || (res.tipo !== 'voo' && res.tipo !== 'pacote') || !res.dataIda) continue;
     const horaPartida = res.horaPartida || '00:00';
     if (!melhor) {
       melhor = { data: res.dataIda, hora: horaPartida, origem: res.origem, reserva: res };
@@ -394,9 +394,38 @@ function valorMilheiro(programa) {
 const fmtBRL    = n => (Number(n) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const fmtPontos = n => Math.round(Number(n) || 0).toLocaleString('pt-BR');
 
+// Pacote (aéreo + hospedagem): (passagem avulsa + hospedagem avulsa) − o que foi pago (igual ao painel)
+function calcularEconomiaPacote(r) {
+  const vazio = { valor: 0, modo: null, detalhe: '' };
+  const refA = parseValorBR(r.valorAereoAvulso), refH = parseValorBR(r.valorHotelAvulso);
+  const ref = refA + refH;
+  if (!ref) return vazio;
+  const te = r.tipoEmissao || '';
+  let custo = 0; const partes = [];
+  if (te === 'dinheiro') {
+    custo = parseValorBR(r.valorPacote);
+    if (!custo) return vazio;
+    partes.push(`pacote R$ ${fmtBRL(custo)}`);
+  } else if (te === 'milhas' || te === 'pontos_dinheiro') {
+    const pts = parseValorBR(r.milhasTotal), vm = valorMilheiro(r.programa);
+    if (!pts || !vm) return vazio;
+    const cPts = pts / 1000 * vm;
+    custo = cPts;
+    partes.push(`${fmtPontos(pts)} ${r.programa || ''} a R$ ${fmtBRL(vm)}/mil (R$ ${fmtBRL(cPts)})`);
+    if (te === 'pontos_dinheiro') {
+      const din = parseValorBR(r.valorParteDinheiro) || 0;
+      custo += din;
+      if (din > 0) partes.push(`R$ ${fmtBRL(din)} em dinheiro`);
+    }
+  } else return vazio;
+  return { valor: ref - custo, modo: 'pacote',
+    detalhe: `Aéreo avulso R$ ${fmtBRL(refA)} + hospedagem avulsa R$ ${fmtBRL(refH)} − ${partes.join(' − ')}` };
+}
+
 function calcularEconomia(r) {
   const vazio = { valor: 0, modo: null, detalhe: '' };
   if (!r) return vazio;
+  if (r.tipo === 'pacote') return calcularEconomiaPacote(r);
   const isLoc = (r.tipo === 'carro' && r.subtipo === 'locacao');
   if (r.tipo !== 'voo' && r.tipo !== 'hotel' && r.tipo !== 'seguro' && !isLoc) return vazio;
   const te = r.tipoEmissao || '';
@@ -499,6 +528,15 @@ function interpolar(texto, cli, res, viagem, viagens) {
     t = rv(t, 'checkout',            fmtDateBR(res.checkout));
     t = rv(t, 'noites',              res.noites   || '');
     t = rv(t, 'conf',                res.conf     || '');
+    // ── Pacote (aéreo + hospedagem) ──
+    const _pac = res.tipo === 'pacote';
+    const _pacA = parseValorBR(res.valorAereoAvulso), _pacH = parseValorBR(res.valorHotelAvulso);
+    t = rv(t, 'pacote_operadora',    _pac ? (res.pacoteOperadora || '') : '');
+    t = rv(t, 'pacote_localizador',  _pac ? (res.pacoteLocalizador || '') : '');
+    t = rv(t, 'pacote_valor_aereo',  _pac && _pacA ? fmtBRL(_pacA) : '');
+    t = rv(t, 'pacote_valor_hotel',  _pac && _pacH ? fmtBRL(_pacH) : '');
+    t = rv(t, 'pacote_valor_avulso', _pac && (_pacA || _pacH) ? fmtBRL(_pacA + _pacH) : '');
+    t = rv(t, 'hotel_destino',       localDe(_pac ? (res.hotelDestino || res.destino) : (res.tipo === 'hotel' ? res.destino : '')));
     // ── Seguro viagem ──
     const _seg = res.tipo === 'seguro';
     const _modLbl = { anual: 'Anual', multiviagem: 'Multiviagem', unica: 'Viagem unica' }[res.seguroModalidade] || (res.seguroModalidade || '');
@@ -1029,7 +1067,7 @@ async function alertarCheckinVoo(reservas, grupoAlertas, resultados, ctx) {
   const demandasNovas = [];
   const filaNova = [];
   for (const res of reservas) {
-    if (res.tipo !== 'voo') continue;
+    if (res.tipo !== 'voo' && res.tipo !== 'pacote') continue; // pacote tem o mesmo aéreo
     for (const perna of ['ida', 'volta']) {
       const modId = `CHECKIN24-${perna.toUpperCase()}`;
       if (jaEnviado(modId, res)) continue;
@@ -1355,8 +1393,9 @@ async function main() {
         const { data, hora, tipo, local } = resolverDataHora(mod.gatilho, mod.horaRef, res, null);
         if (!data) continue;
         // Verificar tipo de reserva compatível com gatilho
-        if ((mod.gatilho === 'checkin') && res.tipo !== 'hotel') continue;
-        if ((mod.gatilho.startsWith('voo_')) && res.tipo !== 'voo') continue;
+        // Pacote (aéreo + hospedagem) vale para os gatilhos de voo e de check-in do hotel
+        if ((mod.gatilho === 'checkin') && res.tipo !== 'hotel' && res.tipo !== 'pacote') continue;
+        if ((mod.gatilho.startsWith('voo_')) && res.tipo !== 'voo' && res.tipo !== 'pacote') continue;
         if ((mod.gatilho.startsWith('seguro_')) && res.tipo !== 'seguro') continue;
 
         const cli   = clientes.find(c => c.nome === res.cliente);
