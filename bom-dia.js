@@ -15,9 +15,12 @@
  *   - Open-Meteo Forecast  → máxima, mínima, chance de chuva e condição do dia
  *
  * Onde a pessoa está em cada dia (ordem):
- *   1. `dia.cidade` (preenchida à mão no painel; aceita "Lisboa → Milão")
- *   2. título do dia ("Lisboa → Milão": acorda em Lisboa, termina em Milão)
- *   3. a última cidade do dia anterior (dia sem cidade no título, ex. "Dia 5")
+ *   1. `dia.cidade` (preenchida à mão no painel, com `cidadeManual: true`;
+ *      aceita "Lisboa → Milão")
+ *   2. `dia.cidadeAuto` (deduzida do hotel/voo ao importar roteiro do gerador;
+ *      recalculada a cada reimportação/releitura, nunca vira correção manual)
+ *   3. título do dia ("Lisboa → Milão": acorda em Lisboa, termina em Milão)
+ *   4. a última cidade do dia anterior (dia sem cidade no título, ex. "Dia 5")
  */
 (function (raiz, fabrica) {
   var api = fabrica();
@@ -63,10 +66,12 @@
   function cidadesDoDia(dias, idx) {
     var d = dias[idx] || {};
     var lista = cidadesDoTexto(d.cidade);
+    if (!lista.length) lista = cidadesDoTexto(d.cidadeAuto);
     if (!lista.length) lista = cidadesDoTexto(d.titulo);
     if (lista.length) return { manha: lista[0], destino: lista[lista.length - 1], manual: !!limpar(d.cidade) };
     for (var i = idx - 1; i >= 0; i--) {
       var ant = cidadesDoTexto((dias[i] || {}).cidade);
+      if (!ant.length) ant = cidadesDoTexto((dias[i] || {}).cidadeAuto);
       if (!ant.length) ant = cidadesDoTexto((dias[i] || {}).titulo);
       if (ant.length) { var u = ant[ant.length - 1]; return { manha: u, destino: u, manual: false, herdada: true }; }
     }
@@ -421,8 +426,11 @@
     return chega && chega !== acorda ? acorda + ' → ' + chega : acorda;
   }
 
-  // ROTEIRO_DATA → dias no formato de viagem.roteiroDias. Mantém as cidades
-  // corrigidas à mão (por data) que já estavam na viagem.
+  // ROTEIRO_DATA → dias no formato de viagem.roteiroDias. Mantém só as cidades
+  // corrigidas à mão (`cidadeManual`, por data). A cidade deduzida do hotel/voo
+  // vai para `cidadeAuto` e é recalculada sempre: antes ela era gravada em
+  // `cidade` e, na reimportação, passava por correção manual — um roteiro que
+  // ganhou outro hotel depois (ex. Paris → Londres) ficava com a cidade velha.
   // Devolve { dias, semData, titulo }.
   function diasDoRoteiroData(data, viagem) {
     viagem = viagem || {};
@@ -430,7 +438,7 @@
     if (!origem.length) throw new Error('O roteiro não tem dias.');
     var anoBase = (viagem.inicio || '').slice(0, 4) || ((data.voos || [])[0] && String(data.voos[0].data || '').slice(0, 4)) || String(new Date().getFullYear());
     var cidadesAntes = {};
-    (viagem.roteiroDias || []).forEach(function (d) { if (d && d.data && d.cidade) cidadesAntes[d.data] = d.cidade; });
+    (viagem.roteiroDias || []).forEach(function (d) { if (d && d.data && d.cidade && d.cidadeManual) cidadesAntes[d.data] = d.cidade; });
     var semData = 0;
     var dias = origem.map(function (d, idx) {
       var x = JSON.parse(JSON.stringify(d || {}));
@@ -439,8 +447,9 @@
       if (!iso) semData++;
       x.data = iso;
       if (!Array.isArray(x.atividades)) x.atividades = [];
-      if (!x.cidade && iso && cidadesAntes[iso]) x.cidade = cidadesAntes[iso];
-      if (!x.cidade) { var cid = cidadePorRoteiro(data, iso); if (cid) x.cidade = cid; }
+      delete x.cidadeAuto;
+      if (!x.cidade && iso && cidadesAntes[iso]) { x.cidade = cidadesAntes[iso]; x.cidadeManual = true; }
+      if (!x.cidade) { var cid = cidadePorRoteiro(data, iso); if (cid) x.cidadeAuto = cid; }
       return x;
     });
     return { dias: dias, semData: semData, titulo: data.titulo || '' };

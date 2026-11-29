@@ -12525,7 +12525,7 @@ function rgBomDiaRender(v) {
   h += '<div style="display:flex;flex-direction:column;gap:4px;max-height:320px;overflow:auto">';
   var hoje = new Date().toISOString().slice(0, 10), sugerido = 0;
   dias.forEach(function(d, i){
-    var auto = BomDia.cidadesDoDia(dias.map(function(x, j){ return j === i ? { titulo: x.titulo } : x; }), i);
+    var auto = BomDia.cidadesDoDia(dias.map(function(x, j){ return j === i ? { titulo: x.titulo, cidadeAuto: x.cidadeAuto } : x; }), i);
     var autoTxt = auto.manha ? (auto.manha === auto.destino ? auto.manha : auto.manha + ' → ' + auto.destino) : 'sem cidade';
     if (d.data && d.data <= hoje) sugerido = i;
     h += '<div style="display:flex;gap:8px;align-items:center;font-size:12px">'
@@ -12569,7 +12569,7 @@ function rgBomDiaCidade(inp) {
   if (!d) return;
   var val = String(inp.value || '').trim();
   [d].concat(rgDias.filter(function(x){ return x && x.data && x.data === d.data; })).forEach(function(x){
-    if (val) x.cidade = val; else delete x.cidade;
+    if (val) { x.cidade = val; x.cidadeManual = true; } else { delete x.cidade; delete x.cidadeManual; }
   });
   saveViagens();
   showToast('📍 Cidade do dia salva', 'ok');
