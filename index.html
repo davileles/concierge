@@ -8186,6 +8186,32 @@ var VARS_RESERVA = [
 // (lista vazia = falha de leitura: gravar apagaria todos os modelos).
 var MODELOS_SEMENTE = [
   { id: 'MOD-PACOTE-CONFIRMACAO', prefixo: 'Pacote', nome: 'Pacote · Confirmação (aéreo + hospedagem)', modo: 'manual', texto:
+      '✅ *Pacote reservado com sucesso!*\n\n'
+    + '🛫 *Ida*\n'
+    + 'Trecho: *{{origem}} ➔ {{destino}}*\n'
+    + 'Data: *{{data_ida}}* às *{{hora_partida}}*\n'
+    + 'Cia aérea: *{{cia}}* · Voo *{{nvoo_ida}}*\n'
+    + 'Classe: *{{classe}}*\n\n'
+    + '🛬 *Volta*\n'
+    + 'Trecho: *{{origem_volta}} ➔ {{destino_volta}}*\n'
+    + 'Data: *{{data_volta}}* às *{{hora_partida_volta}}*\n'
+    + 'Cia aérea: *{{cia_volta}}* · Voo *{{nvoo_volta}}*\n'
+    + 'Classe: *{{classe}}*\n\n'
+    + '🏨 *Hospedagem*\n'
+    + 'Hotel: *{{hotel}}*\n'
+    + 'Check-in: *{{checkin}}*\n'
+    + 'Check-out: *{{checkout}}*\n\n'
+    + '🎫 Localizador do pacote: *{{pacote_localizador}}*\n'
+    + 'Operadora: *{{pacote_operadora}}*\n\n'
+    + '💰 *Investimento*\n'
+    + 'Passagem aérea (valor de mercado): *R$ {{pacote_valor_aereo}}*\n'
+    + 'Hospedagem (valor de mercado): *R$ {{pacote_valor_hotel}}*\n'
+    + 'Valor pago no pacote: *{{pacote_valor_pago}}*\n'
+    + 'Economia gerada: *R$ {{economia}}*\n\n'
+    + 'Qualquer dúvida ou necessidade, estamos à disposição.\n\n'
+    + '*Boa viagem e conte conosco!* ✈️',
+    // Texto da 1ª versão (29/11/2026): se o modelo semeado ainda está assim (ninguém editou), troca pelo atual
+    textosAntigos: [
       'Olá, {{primeiro_nome}}! 👋\n\n'
     + 'Seu pacote está confirmado! 🎉📦\n\n'
     + '🏢 Operadora: {{pacote_operadora}}\n'
@@ -8204,7 +8230,8 @@ var MODELOS_SEMENTE = [
     + '➡️ Total avulso: R$ {{pacote_valor_avulso}}\n\n'
     + '💳 Pago no pacote: {{pacote_valor_pago}}\n'
     + '💚 *Economia com a estratégia: R$ {{economia}}*\n\n'
-    + 'Qualquer dúvida, é só chamar! 🙌' }
+    + 'Qualquer dúvida, é só chamar! 🙌'
+    ] }
 ];
 function semearModelos() {
   if (!Array.isArray(modelos) || !modelos.length) return false;
@@ -8212,8 +8239,14 @@ function semearModelos() {
     var _pfx = s.prefixo.toLowerCase();
     return !modelos.some(function(m){ return m.id === s.id || String(m.nome||'').trim().toLowerCase().indexOf(_pfx) === 0; });
   });
-  if (!novos.length) return false;
+  // Modelo semeado que ninguém editou e cujo texto mudou no código: atualiza
+  var atualizou = false;
+  MODELOS_SEMENTE.forEach(function(s){
+    var m = modelos.find(function(x){ return x.id === s.id; });
+    if (m && (s.textosAntigos || []).indexOf(m.texto) >= 0) { m.texto = s.texto; atualizou = true; }
+  });
   novos.forEach(function(s){ modelos.push({ id: s.id, nome: s.nome, texto: s.texto, modo: s.modo }); });
+  if (!novos.length && !atualizou) return false;
   saveModelos();
   return true;
 }
