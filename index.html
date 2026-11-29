@@ -11276,12 +11276,13 @@ function abrirPdfReserva(resId) {
   if (!window.PdfReserva) { showToast('❌ Gerador de PDF não carregou — recarregue a página', 'err'); return; }
   var r = reservas.find(function (x) { return x.id === resId; });
   if (!r) return;
-  if (r.tipo === 'pacote') { showToast('ℹ️ O PDF do pacote ainda não tem layout próprio', 'err'); return; }
   var op = PdfReserva.opcoesPadrao(r);
   _pdfr.id = resId; _pdfr.r = r; _pdfr.op = op;
-  var ehVoo = r.tipo === 'voo', ehHotel = r.tipo === 'hotel', ehPasseio = r.tipo === 'passeio';
+  // Pacote = ajustes do voo + ajustes do hotel
+  var ehPac = r.tipo === 'pacote';
+  var ehVoo = r.tipo === 'voo' || ehPac, ehHotel = r.tipo === 'hotel' || ehPac, ehPasseio = r.tipo === 'passeio';
   var temVolta = ehVoo && !!r.dataVolta;
-  var rotPessoas = ehHotel ? 'Hóspedes' : (r.tipo === 'seguro' ? 'Segurados' : (r.tipo === 'carro' && r.subtipo === 'locacao' ? 'Condutor' : 'Passageiros'));
+  var rotPessoas = ehPac ? 'Viajantes' : ehHotel ? 'Hóspedes' : (r.tipo === 'seguro' ? 'Segurados' : (r.tipo === 'carro' && r.subtipo === 'locacao' ? 'Condutor' : 'Passageiros'));
   var b = op.bagagem || {};
   var h = '';
 
@@ -11319,7 +11320,7 @@ function abrirPdfReserva(resId) {
   }
 
   h += '<div class="pdfr-bloco"><div class="pdfr-tit">Textos</div>'
-    + _pdfrCampo('pdfr-regras', (ehVoo ? 'Regras da tarifa' : r.tipo === 'seguro' ? 'Condições importantes' : 'Política de cancelamento') + ' <span class="tag">uma por linha · "Título: texto"</span>', op.regras,
+    + _pdfrCampo('pdfr-regras', (ehPac ? 'Regras do pacote' : ehVoo ? 'Regras da tarifa' : r.tipo === 'seguro' ? 'Condições importantes' : 'Política de cancelamento') + ' <span class="tag">uma por linha · "Título: texto"</span>', op.regras,
         ehVoo ? 'Remarcação: sem multa antes do voo\nCancelamento: taxas de embarque reembolsáveis' : 'Cancelamento: grátis até 48 h antes', 'area')
     + _pdfrCampo('pdfr-obs', 'Recado ao cliente', op.obs, 'Opcional — aparece em destaque no fim', 'area')
     + '</div>';
@@ -11345,7 +11346,7 @@ function abrirPdfReserva(resId) {
   var form = document.getElementById('pdfr-form');
   form.innerHTML = h;
   form.oninput = form.onchange = function () { clearTimeout(_pdfr.timer); _pdfr.timer = setTimeout(pdfrAtualizarPrevia, 250); };
-  document.getElementById('pdfr-titulo').textContent = '🧾 PDF · ' + (r.cliente || '') + ' · ' + (r.pnr || r.conf || r.id);
+  document.getElementById('pdfr-titulo').textContent = '🧾 PDF · ' + (r.cliente || '') + ' · ' + ((ehPac && r.pacoteLocalizador) || r.pnr || r.conf || r.id);
   var _mod = document.getElementById('modal-pdf-res');
   _mod.classList.add('open');
   var _caixaMod = _mod.querySelector('.modal'); if (_caixaMod) _caixaMod.scrollTop = 0;
@@ -11487,7 +11488,6 @@ function pdfrDoExtraido(d) {
 function enviarPdfReservaAuto(resId, grupo) {
   var r = reservas.find(function (x) { return x.id === resId; });
   if (!r || !window.PdfReserva || !grupo) return;
-  if (r.tipo === 'pacote') return; // PDF do pacote ainda não tem layout próprio
   PdfReserva.gerarPDF(r, PdfReserva.opcoesPadrao(r), pdfrCtx()).then(function (arq) {
     enviarWhatsApp(grupo, '📄 Comprovante da reserva com todos os detalhes.', null, { base64: arq.base64, mime: 'application/pdf', nome: arq.nome, ehImagem: false });
   }).catch(function (e) { showToast('❌ PDF não enviado — ' + (e && e.message || e), 'err'); });

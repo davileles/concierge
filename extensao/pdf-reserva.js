@@ -645,6 +645,80 @@
     return { compacto: false, corpo: corpo, arquivo: conf[0] || r.id || '' };
   }
 
+  // ── Pacote (aéreo + hospedagem): voos + hotel + pagamento do pacote com o comparativo ──
+  function pagamentoPacote(r, op) {
+    var linhas = [], total = '';
+    var tipo = txt(r.tipoEmissao);
+    var aereo = reais(r.valorAereoAvulso), hotel = reais(r.valorHotelAvulso);
+    var somaAv = (num(r.valorAereoAvulso) || 0) + (num(r.valorHotelAvulso) || 0);
+    if (txt(r.pacoteOperadora)) linhas.push(['Operadora', r.pacoteOperadora]);
+    if (aereo) linhas.push(['Passagem aérea (avulsa)', aereo]);
+    if (hotel) linhas.push(['Hospedagem (avulsa)', hotel]);
+    if (aereo && hotel) linhas.push(['Comprando separado', fmtBRL(somaAv)]);
+    if (tipo === 'milhas' || tipo === 'pontos_dinheiro') {
+      var mt = milhas(r.milhasTotal), din = tipo === 'pontos_dinheiro' ? reais(r.valorParteDinheiro) : '';
+      if (txt(r.programa)) linhas.push(['Programa', r.programa]);
+      if (din) linhas.push(['Parte em dinheiro', din]);
+      if (mt) total = mt + ' pontos' + (din ? ' + ' + din : '');
+    } else if (tipo === 'dinheiro') {
+      total = reais(r.valorPacote);
+    }
+    if (!linhas.length && !total) return '';
+    var eco = op.mostrarEconomia && txt(r.economiaGerada)
+      ? '<div class="eco"><span>Economia com a estratégia</span><b>' + esc(/R\$/.test(r.economiaGerada) ? r.economiaGerada : 'R$ ' + r.economiaGerada) + '</b></div>' : '';
+    return '<div class="card">' + linhas.map(function (x) { return '<div class="kv"><span>' + esc(x[0]) + '</span><b>' + esc(x[1]) + '</b></div>'; }).join('') +
+      (total ? '<div class="total"' + (linhas.length ? '' : ' style="margin-top:0;padding-top:0;border-top:0"') + '><span>Pago no pacote</span><span class="serif">' + esc(total) + '</span></div>' : '') +
+      eco + '</div>';
+  }
+
+  function montarPacote(r, op, ctx) {
+    var trechos = trechosDaReserva(r);
+    var dest = aero(r.destino, ctx);
+    var idaVolta = trechos.length > 1;
+    var nPax = (op.passageiros || []).filter(Boolean).length || parseInt(r.pax, 10) || 0;
+    var primeiro = primeiroNome(r, op);
+    var cidH = cidadeDe(r.hotelDestino || r.destino, ctx);
+    var noites = parseInt(r.noites, 10) || difDias(r.checkin, r.checkout);
+    // Na capa: localizador do pacote; sem ele, os do voo e a confirmação do hotel
+    var cods = txt(r.pacoteLocalizador) ? [txt(r.pacoteLocalizador)] : listaPnr(r.pnr).concat(listaPnr(r.conf));
+    var rotCod = txt(r.pacoteLocalizador) ? 'Localizador do pacote' : (cods.length > 1 ? 'Localizadores' : 'Localizador');
+
+    var sub = 'Pacote aéreo + hospedagem' +
+      (r.dataIda ? ' · ' + dataCurta(r.dataIda) + (idaVolta && r.dataVolta ? ' a ' + dataCurta(r.dataVolta) : '') : '') +
+      (nPax > 1 ? ' · ' + nPax + ' viajantes' : '');
+
+    // Hotel
+    var det = [];
+    if (txt(op.quarto)) det.push(['Quarto', op.quarto]);
+    if (txt(op.regime)) det.push(['Regime', op.regime]);
+    if (txt(r.conf)) det.push(['Confirmação', r.conf]);
+    var hotelCartao = cartaoReserva('<b>' + esc(r.hotelNome || 'Hotel') + '</b>', esc(cidH),
+      dataBloco(r.checkin, op.horaCheckin, 'Check-in'), { icone: imgIcone(ICONE_CAMA, 22), texto: noites ? noites + (noites > 1 ? ' noites' : ' noite') : '' },
+      dataBloco(r.checkout, op.horaCheckout, 'Check-out', true), det);
+    var endereco = txt(op.endereco) ? '<section><div class="rotulo">Endereço do hotel</div><div class="card">' + esc(op.endereco) + '</div></section>' : '';
+
+    // Voos: localizador aéreo aparece no cartão do trecho só se a capa mostra o do pacote
+    var rotVoos = (idaVolta ? 'Voos' : 'Voo') + (txt(r.pacoteLocalizador) && txt(r.pnr) ? ' · localizador ' + txt(r.pnr) : '');
+
+    var pag = op.mostrarPagamento ? pagamentoPacote(r, op) : '';
+    var dicas = '';
+    if (op.dicas) {
+      dicas = htmlDicas(r, ctx).replace('</ul>', '<li>No hotel, informe a <b>confirmação</b> e leve o <b>cartão de crédito</b> usado na reserva: muitos pedem caução no check-in.</li></ul>');
+    }
+    var meio = duasColunas(nPax > 1 ? 'Viajantes' : 'Viajante', htmlPassageiros(r, op), pag, 'Antes de viajar', dicas);
+
+    return {
+      compacto: true,
+      corpo: capa(ctx, 'Seu pacote para', dest.cidade || cidH, sub, cods, rotCod) +
+        '<main>' +
+        '<section><div class="rotulo">' + esc(rotVoos) + '</div>' + trechos.map(function (t) { return htmlTrecho(t, r, op, ctx); }).join('') + '</section>' +
+        '<section><div class="rotulo">Hospedagem</div>' + hotelCartao + '</section>' + endereco +
+        meio + htmlBagagem(op) + htmlRegras(op, 'Regras do pacote') + htmlRecado(op) +
+        '</main>' + rodape(ctx, primeiro),
+      arquivo: cods[0] || r.id || ''
+    };
+  }
+
   // Linha do rótulo, bolinhas da lista e pontas do arco como elementos de verdade
   // (o html2canvas do iPhone/Safari perde ::before/::after).
   function semPseudo(h) {
@@ -657,10 +731,10 @@
   function montarHTML(r, op, ctx) {
     r = r || {}; ctx = ctx || {};
     op = op || opcoesPadrao(r);
-    var m = txt(r.tipo) === 'voo' ? montarVoo(r, op, ctx) : montarOutro(r, op, ctx);
+    var m = txt(r.tipo) === 'voo' ? montarVoo(r, op, ctx) : txt(r.tipo) === 'pacote' ? montarPacote(r, op, ctx) : montarOutro(r, op, ctx);
     m.corpo = semPseudo(m.corpo);
     var abre = '<div class="pdf-res' + (m.compacto ? ' compacto' : '') + '">';
-    var rotTipo = { voo: 'Reserva', hotel: 'Hotel', carro: 'Transporte', transfer: 'Transfer', passeio: 'Passeio', seguro: 'Seguro' }[txt(r.tipo)] || 'Reserva';
+    var rotTipo = { voo: 'Reserva', hotel: 'Hotel', carro: 'Transporte', transfer: 'Transfer', passeio: 'Passeio', seguro: 'Seguro', pacote: 'Pacote' }[txt(r.tipo)] || 'Reserva';
     return {
       css: CSS,
       corpo: abre + m.corpo + '</div>',
