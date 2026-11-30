@@ -1,16 +1,17 @@
-// Robô de check-in automático (Azul) — parte que roda no background da extensão.
+// Robô de check-in automático (Azul e Iberia) — parte que roda no background da extensão.
 //
 // A cada 10 min (chrome.alarms) pergunta ao proxy se há check-in na fila
 // (GET /concierge/checkin/fila, chave X-CDV-Robo colada em opcoes.html).
-// Para cada item: abre o link da Azul numa aba em segundo plano, o
-// checkin-azul.js faz os cliques e devolve os QR codes; a aba cartao.html
+// Para cada item: abre o link da companhia numa aba em segundo plano, o
+// checkin-azul.js / checkin-iberia.js faz os cliques e devolve os QR codes; a aba cartao.html
 // gera o PDF no layout do Concierge (pdf-reserva.js); o robô manda o modelo
 // "Check-in realizado" + PDF no grupo do cliente pelo baileys-server, avisa o
 // grupo de gestão e grava o resultado (POST /concierge/checkin/resultado, que
 // também conclui a demanda). Falhou: tenta de novo na rodada seguinte (até 3
 // vezes, contadas no proxy); na última, avisa o grupo de gestão para fazer à mão.
 //
-// Roda no Chrome do Davi porque a Azul barra acesso vindo de servidor (403).
+// Roda no Chrome do Davi porque a Azul barra acesso vindo de servidor (403);
+// a Iberia usa a mesma proteção (Akamai), então segue o mesmo caminho.
 // Nada de dado de cliente fica gravado no navegador: o trabalho em andamento
 // vive em chrome.storage.session (some ao fechar o Chrome) e o registro das
 // rodadas guarda só ids, horários e motivos.
@@ -19,6 +20,8 @@ var ROBO_BAILEYS = 'https://baileys-server-production-ebfe.up.railway.app';
 var ROBO_ALARME = 'cdv-checkin';
 var ROBO_INTERVALO_MIN = 10;
 var ROBO_TIMEOUT_MS = 6 * 60 * 1000;
+var ROBO_CIAS = { azul: 'Azul', iberia: 'Iberia' };
+function roboCia(item) { return ROBO_CIAS[item && item.cia] || 'companhia'; }
 
 function roboAgendar() {
   chrome.alarms.get(ROBO_ALARME, function (a) {
@@ -82,7 +85,7 @@ async function roboRodada(origem) {
     var hora = roboHoraSP();
     for (var i = 0; i < fila.length; i++) {
       var item = fila[i];
-      if (item.cia !== 'azul') continue;
+      if (!ROBO_CIAS[item.cia]) continue;
       var falta = Date.parse(item.partidaEm) - Date.now();
       // de madrugada só faz o que não pode esperar (partida em até 8 h)
       if ((hora < 6 || hora >= 23) && falta > 8 * 3600e3 && origem !== 'manual') continue;
@@ -144,7 +147,7 @@ function roboResumo(item) {
 
 async function roboProcessar(item, chave) {
   await roboLogar('começando ' + item.id);
-  // 1. check-in no site da Azul
+  // 1. check-in no site da companhia
   var aba = await roboAbrirAba(item.link);
   await chrome.storage.session.set({ ['job:' + aba.id]: { item: item, inicio: Date.now() } });
   var r = await roboEsperarAba(aba.id, ROBO_TIMEOUT_MS);
@@ -164,7 +167,7 @@ async function roboProcessar(item, chave) {
     if (!pdf || !pdf.ok) throw new Error((pdf && pdf.erro) || 'não gerou o PDF');
   } catch (e) {
     // check-in já está feito na Azul: avisa a equipe para mandar o cartão à mão
-    return roboFalhou(item, chave, 'check-in FEITO na Azul, mas o PDF falhou (' + e.message + ') — baixe o cartão no site e envie ao cliente', true, true);
+    return roboFalhou(item, chave, 'check-in FEITO na ' + roboCia(item) + ', mas o PDF falhou (' + e.message + ') — baixe o cartão no site e envie ao cliente', true, true);
   }
 
   // 3. WhatsApp: modelo + PDF no grupo do cliente (sem grupo: vai para a gestão)
@@ -174,7 +177,7 @@ async function roboProcessar(item, chave) {
     if (item.mensagem && item.grupoCliente) await roboWhats('/enviar', { grupo: destino, mensagem: item.mensagem, conta: item.conta || '' });
     await roboWhats('/enviar-arquivo', { grupo: destino, legenda: '🎫 Cartão de embarque', base64: pdf.base64, mimetype: 'application/pdf', nomeArquivo: pdf.nome, conta: item.conta || '' });
   } catch (e) {
-    return roboFalhou(item, chave, 'check-in FEITO na Azul, mas o envio ao grupo do cliente falhou (' + e.message + ')', true, true);
+    return roboFalhou(item, chave, 'check-in FEITO na ' + roboCia(item) + ', mas o envio ao grupo do cliente falhou (' + e.message + ')', true, true);
   }
 
   // 4. registro + aviso na gestão
@@ -183,7 +186,7 @@ async function roboProcessar(item, chave) {
   try { await roboApi('/concierge/checkin/resultado', chave, { id: item.id, ok: true, cartoes: n }); }
   catch (e) { await roboLogar('feito, mas não gravou o resultado: ' + e.message); }
   if (item.grupoGestao) {
-    var linhas = ['✅ *Check-in feito (automático)*', '', '*Cliente:* ' + item.cliente, '*Trecho:* ' + item.origem + ' → ' + item.destino + ' · ' + String(item.data).split('-').reverse().join('/') + (item.hora ? ' às ' + item.hora : ''),
+    var linhas = ['✅ *Check-in feito (automático · ' + roboCia(item) + ')*', '', '*Cliente:* ' + item.cliente, '*Trecho:* ' + item.origem + ' → ' + item.destino + ' · ' + String(item.data).split('-').reverse().join('/') + (item.hora ? ' às ' + item.hora : ''),
       '*Localizador:* ' + item.pnr, '*Cartões:* ' + n + ' enviados ao grupo do cliente' + avisoGrupo];
     r.cartoes.forEach(function (c) { linhas.push('• ' + c.nome + (c.assento ? ' — assento ' + c.assento : '')); });
     if (parcial) linhas.push('', parcial);
@@ -200,7 +203,8 @@ async function roboFalhou(item, chave, motivo, definitivo, jaFeito) {
   // Só incomoda a equipe quando o robô desistiu (definitivo ou última tentativa)
   if (st.status === 'falhou' && item.grupoGestao) {
     var msg = [(jaFeito ? '⚠️ *Check-in automático: falta enviar o cartão*' : '⚠️ *Check-in automático não deu certo — fazer manualmente*'), '',
-      '*Cliente:* ' + roboResumo(item), '*Localizador:* ' + item.pnr, '*Motivo:* ' + motivo, '', '*Link Azul:* ' + item.link].join('\n');
+      '*Cliente:* ' + roboResumo(item), '*Localizador:* ' + item.pnr].concat(item.cia === 'iberia' && item.sobrenomes && item.sobrenomes.length ? ['*Sobrenome:* ' + item.sobrenomes.join(' ou ')] : [],
+      ['*Motivo:* ' + motivo, '', '*Link ' + roboCia(item) + ':* ' + item.link]).join('\n');
     await roboWhats('/enviar', { grupo: item.grupoGestao, mensagem: msg, conta: item.conta || '' }).catch(function () {});
   }
 }

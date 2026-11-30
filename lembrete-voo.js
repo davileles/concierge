@@ -877,8 +877,14 @@ function msgCheckinVoo(res, t, horas) {
     l.push('', '*Passageiros — grafia da emissão:*');
     _nomes.forEach(n => l.push(`• ${n}`));
   }
-  if (ehAzul(t) && res.pnr) {
-    l.push('', `*Link Azul:* ${linkAzul(res, t)}`);
+  const _cia = ciaRobo(t);
+  if (_cia && res.pnr) {
+    if (_cia === 'azul') l.push('', `*Link Azul:* ${linkAzul(res, t)}`);
+    else {
+      l.push('', `*Link Iberia:* ${LINK_IBERIA}`);
+      const _sob = sobrenomesCheckin(res);
+      if (_sob.length) l.push(`*Sobrenome para o check-in:* ${_sob.join(' ou ')}`);
+    }
     l.push('', '🤖 O robô vai tentar fazer este check-in sozinho. Aguarde o resultado aqui antes de fazer manualmente.');
   } else {
     l.push('', 'Fazer o check-in online desta reserva.');
@@ -886,7 +892,7 @@ function msgCheckinVoo(res, t, horas) {
   return l.join('\n');
 }
 
-// ── check-in automático (Azul) ───────────────────────────────────────────────
+// ── check-in automático (Azul e Iberia) ───────────────────────────────────────────────
 // Quem faz é a extensão do Concierge no Chrome do Davi (extensao/checkin-*.js):
 // a Azul bloqueia acesso vindo de servidor (403 do Akamai, testado em
 // 21/11/2026 com checkin/sonda-azul.js). Este job só PREPARA o trabalho: no
@@ -896,6 +902,31 @@ function msgCheckinVoo(res, t, horas) {
 // (GET /concierge/checkin/fila, POST /concierge/checkin/resultado).
 function ehAzul(t) {
   return /azul/i.test(String(t && t.cia || '')) || /^AD\s*\d/i.test(String(t && t.nvoo || ''));
+}
+function ehIberia(t) {
+  return /iberia/i.test(String(t && t.cia || '')) || /^IB\s*\d/i.test(String(t && t.nvoo || ''));
+}
+// Companhia que o robô da extensão sabe fazer ('' = check-in manual)
+function ciaRobo(t) {
+  if (ehAzul(t)) return 'azul';
+  if (ehIberia(t)) return 'iberia';
+  return '';
+}
+// A Iberia não abre a reserva por link: o robô preenche sobrenome + localizador
+// na página de check-in. Conferido no site real em 30/11/2026 (reserva 9ATXBV).
+const LINK_IBERIA = 'https://www.iberia.com/br/autocheckin-online.pt/?language=pt&market=br';
+// Sobrenomes a tentar, na ordem, no login da Iberia. A Iberia guarda o
+// sobrenome composto da emissão ("RODOLPHO JUNIOR SANZ" → "JUNIOR SANZ"; só
+// "SANZ" é recusado), então vem primeiro tudo depois do 1º nome, depois os
+// dois últimos e o último. Sem acento e em maiúsculas.
+function sobrenomesCheckin(res) {
+  const semAcento = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z ]/g, ' ').replace(/\s+/g, ' ').trim();
+  const nomes = [...nomesPassageiros(res), res && res.cliente].map(semAcento).filter(n => n.includes(' '));
+  const out = [];
+  const add = s => { if (s && !out.includes(s)) out.push(s); };
+  nomes.forEach(n => { const p = n.split(' '); add(p.slice(1).join(' ')); });
+  nomes.forEach(n => { const p = n.split(' '); if (p.length > 2) add(p.slice(-2).join(' ')); add(p[p.length - 1]); });
+  return out.slice(0, 6);
 }
 function pnrPrincipal(res) {
   return String(res && res.pnr || '').split(/[,;/\s]+/).filter(Boolean)[0] || '';
@@ -917,8 +948,9 @@ function itemFilaCheckin(res, t, perna, horas, ctx) {
     reservaId: res.id,
     demandaId: `DEM-CHK-${perna.toUpperCase()}-${res.id}`,
     perna,
-    cia: 'azul',
-    link: linkAzul(res, t),
+    cia: ciaRobo(t),
+    link: ciaRobo(t) === 'iberia' ? LINK_IBERIA : linkAzul(res, t),
+    sobrenomes: ciaRobo(t) === 'iberia' ? sobrenomesCheckin(res) : [],
     pnr: pnrPrincipal(res).toUpperCase(),
     origem: t.origem || '', destino: t.destino || '',
     data: t.data, hora: t.hora,
@@ -934,7 +966,7 @@ function itemFilaCheckin(res, t, perna, horas, ctx) {
       cliente: res.cliente || '', origem: t.origem || '', destino: t.destino || '', data: t.data,
       hp: perna === 'volta' ? (res.horaPartidaVolta || '') : (res.horaPartida || ''),
       hc: perna === 'volta' ? (res.horaChegadaVolta || '') : (res.horaChegada || ''),
-      cia: t.cia || 'Azul', voo: t.nvoo || '', classe: res.classe || '', sentido: perna
+      cia: t.cia || (ciaRobo(t) === 'iberia' ? 'Iberia' : 'Azul'), voo: t.nvoo || '', classe: res.classe || '', sentido: perna
     },
     status: 'pendente',
     tentativas: 0,
@@ -1088,7 +1120,7 @@ async function alertarCheckinVoo(reservas, grupoAlertas, resultados, ctx) {
         await registrarEnvio(modId, res.id);
         enviados++;
         demandasNovas.push(demandaCheckinVoo(res, t, perna));
-        if (ehAzul(t) && res.pnr) filaNova.push(itemFilaCheckin(res, t, perna, horas, { ...(ctx || {}), grupoAlertas }));
+        if (ciaRobo(t) && res.pnr) filaNova.push(itemFilaCheckin(res, t, perna, horas, { ...(ctx || {}), grupoAlertas }));
         resultados.push(`✅ [check-in ${perna}] "${res.cliente}" — ${t.origem}→${t.destino} ${t.data}`);
         logDebug({ bloco: 'checkin_voo', perna, reservaId: res.id, cliente: res.cliente, grupo: grupoAlertas, tentativa: 'sucesso' });
       } catch (e) {

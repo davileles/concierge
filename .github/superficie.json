@@ -100,7 +100,8 @@
         "function msgCheckinVoo",
         "function normalizarModelo",
         "function gravarFilaCheckin(",
-        "function itemFilaCheckin("
+        "function itemFilaCheckin(",
+        "function sobrenomesCheckin("
       ]
     },
     "pdf-reserva.js": {
@@ -134,6 +135,14 @@
       "minLinhas": 200,
       "obrigatorio": [
         "function passoCartao(",
+        "function lerBcbp("
+      ]
+    },
+    "extensao/checkin-iberia.js": {
+      "minLinhas": 200,
+      "obrigatorio": [
+        "function telaLogin(",
+        "function lerCartoes(",
         "function lerBcbp("
       ]
     },
