@@ -68,7 +68,7 @@
   }
   function botoes(raiz) {
     return [].slice.call((raiz || document).querySelectorAll('button, a.ib-button, input[type="submit"], [role="button"]'))
-      .filter(function (b) { return visivel(b) && !b.disabled && !b.getAttribute('aria-disabled'); });
+      .filter(function (b) { return visivel(b) && !b.disabled && b.getAttribute('aria-disabled') !== 'true'; });
   }
   function botaoPorTexto(re, raiz, evitar) {
     return botoes(raiz).filter(function (b) {

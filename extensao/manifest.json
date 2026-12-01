@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "Concierge CDV — DS-160 e check-in",
   "short_name": "DS-160 CDV",
-  "version": "1.5.0",
-  "description": "Preenche o DS-160 com as respostas do cliente e faz sozinho o check-in da Azul e da Iberia dos clientes do Concierge Estratégico.",
+  "version": "1.6.0",
+  "description": "Preenche o DS-160 com as respostas do cliente e faz sozinho o check-in da Azul, da GOL e da Iberia dos clientes do Concierge Estratégico.",
   "minimum_chrome_version": "116",
   "icons": {
     "16": "icones/icone16.png",
@@ -36,6 +36,7 @@
     "https://cdv-proxy-production.up.railway.app/*",
     "https://www.voeazul.com.br/*",
     "https://www.iberia.com/*",
+    "https://b2c.voegol.com.br/*",
     "https://baileys-server-production-ebfe.up.railway.app/*",
     "https://concierge.clubedoviajante.com.br/*"
   ],
@@ -74,6 +75,15 @@
       ],
       "js": [
         "checkin-iberia.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://b2c.voegol.com.br/*"
+      ],
+      "js": [
+        "checkin-gol.js"
       ],
       "run_at": "document_idle"
     }

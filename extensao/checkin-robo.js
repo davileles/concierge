@@ -1,9 +1,9 @@
-// Robô de check-in automático (Azul e Iberia) — parte que roda no background da extensão.
+// Robô de check-in automático (Azul, Iberia e GOL) — parte que roda no background da extensão.
 //
 // A cada 10 min (chrome.alarms) pergunta ao proxy se há check-in na fila
 // (GET /concierge/checkin/fila, chave X-CDV-Robo colada em opcoes.html).
 // Para cada item: abre o link da companhia numa aba em segundo plano, o
-// checkin-azul.js / checkin-iberia.js faz os cliques e devolve os QR codes; a aba cartao.html
+// checkin-azul.js / checkin-iberia.js / checkin-gol.js faz os cliques e devolve os QR codes; a aba cartao.html
 // gera o PDF no layout do Concierge (pdf-reserva.js); o robô manda o modelo
 // "Check-in realizado" + PDF no grupo do cliente pelo baileys-server, avisa o
 // grupo de gestão e grava o resultado (POST /concierge/checkin/resultado, que
@@ -20,7 +20,7 @@ var ROBO_BAILEYS = 'https://baileys-server-production-ebfe.up.railway.app';
 var ROBO_ALARME = 'cdv-checkin';
 var ROBO_INTERVALO_MIN = 10;
 var ROBO_TIMEOUT_MS = 6 * 60 * 1000;
-var ROBO_CIAS = { azul: 'Azul', iberia: 'Iberia' };
+var ROBO_CIAS = { azul: 'Azul', gol: 'GOL', iberia: 'Iberia' };
 function roboCia(item) { return ROBO_CIAS[item && item.cia] || 'companhia'; }
 
 function roboAgendar() {
@@ -166,7 +166,7 @@ async function roboProcessar(item, chave) {
     await roboFecharAba(abaPdf.id);
     if (!pdf || !pdf.ok) throw new Error((pdf && pdf.erro) || 'não gerou o PDF');
   } catch (e) {
-    // check-in já está feito na Azul: avisa a equipe para mandar o cartão à mão
+    // check-in já está feito na companhia: avisa a equipe para mandar o cartão à mão
     return roboFalhou(item, chave, 'check-in FEITO na ' + roboCia(item) + ', mas o PDF falhou (' + e.message + ') — baixe o cartão no site e envie ao cliente', true, true);
   }
 

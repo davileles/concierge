@@ -880,6 +880,7 @@ function msgCheckinVoo(res, t, horas) {
   const _cia = ciaRobo(t);
   if (_cia && res.pnr) {
     if (_cia === 'azul') l.push('', `*Link Azul:* ${linkAzul(res, t)}`);
+    else if (_cia === 'gol') l.push('', `*Link GOL:* ${LINK_GOL}`, `*Origem para o check-in:* ${String(t.origem || '').toUpperCase()}`);
     else {
       l.push('', `*Link Iberia:* ${LINK_IBERIA}`);
       const _sob = sobrenomesCheckin(res);
@@ -892,7 +893,7 @@ function msgCheckinVoo(res, t, horas) {
   return l.join('\n');
 }
 
-// ── check-in automático (Azul e Iberia) ───────────────────────────────────────────────
+// ── check-in automático (Azul, GOL e Iberia) ───────────────────────────────────────────────
 // Quem faz é a extensão do Concierge no Chrome do Davi (extensao/checkin-*.js):
 // a Azul bloqueia acesso vindo de servidor (403 do Akamai, testado em
 // 21/11/2026 com checkin/sonda-azul.js). Este job só PREPARA o trabalho: no
@@ -903,18 +904,27 @@ function msgCheckinVoo(res, t, horas) {
 function ehAzul(t) {
   return /azul/i.test(String(t && t.cia || '')) || /^AD\s*\d/i.test(String(t && t.nvoo || ''));
 }
+// GOL: cia "Gol"/"GOL" ou voo G3…
+function ehGol(t) {
+  return /\bgol\b/i.test(String(t && t.cia || '')) || /^G3\s*\d/i.test(String(t && t.nvoo || ''));
+}
 function ehIberia(t) {
   return /iberia/i.test(String(t && t.cia || '')) || /^IB\s*\d/i.test(String(t && t.nvoo || ''));
 }
 // Companhia que o robô da extensão sabe fazer ('' = check-in manual)
 function ciaRobo(t) {
   if (ehAzul(t)) return 'azul';
+  if (ehGol(t)) return 'gol';
   if (ehIberia(t)) return 'iberia';
   return '';
 }
 // A Iberia não abre a reserva por link: o robô preenche sobrenome + localizador
 // na página de check-in. Conferido no site real em 30/11/2026 (reserva 9ATXBV).
 const LINK_IBERIA = 'https://www.iberia.com/br/autocheckin-online.pt/?language=pt&market=br';
+// A GOL também não abre a reserva por link: o robô preenche localizador +
+// origem (IATA) na página de check-in. Conferido no site real em 30/11/2026
+// (reserva FBUZUD, GRU→CNF).
+const LINK_GOL = 'https://b2c.voegol.com.br/check-in/';
 // Sobrenomes a tentar, na ordem, no login da Iberia. A Iberia guarda o
 // sobrenome composto da emissão ("RODOLPHO JUNIOR SANZ" → "JUNIOR SANZ"; só
 // "SANZ" é recusado), então vem primeiro tudo depois do 1º nome, depois os
@@ -949,7 +959,7 @@ function itemFilaCheckin(res, t, perna, horas, ctx) {
     demandaId: `DEM-CHK-${perna.toUpperCase()}-${res.id}`,
     perna,
     cia: ciaRobo(t),
-    link: ciaRobo(t) === 'iberia' ? LINK_IBERIA : linkAzul(res, t),
+    link: ciaRobo(t) === 'iberia' ? LINK_IBERIA : ciaRobo(t) === 'gol' ? LINK_GOL : linkAzul(res, t),
     sobrenomes: ciaRobo(t) === 'iberia' ? sobrenomesCheckin(res) : [],
     pnr: pnrPrincipal(res).toUpperCase(),
     origem: t.origem || '', destino: t.destino || '',
@@ -966,7 +976,7 @@ function itemFilaCheckin(res, t, perna, horas, ctx) {
       cliente: res.cliente || '', origem: t.origem || '', destino: t.destino || '', data: t.data,
       hp: perna === 'volta' ? (res.horaPartidaVolta || '') : (res.horaPartida || ''),
       hc: perna === 'volta' ? (res.horaChegadaVolta || '') : (res.horaChegada || ''),
-      cia: t.cia || (ciaRobo(t) === 'iberia' ? 'Iberia' : 'Azul'), voo: t.nvoo || '', classe: res.classe || '', sentido: perna
+      cia: t.cia || ({ iberia: 'Iberia', gol: 'GOL' }[ciaRobo(t)] || 'Azul'), voo: t.nvoo || '', classe: res.classe || '', sentido: perna
     },
     status: 'pendente',
     tentativas: 0,

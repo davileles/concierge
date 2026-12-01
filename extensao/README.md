@@ -1,4 +1,4 @@
-# Extensão do Concierge Estratégico — DS-160 e check-in automático (Azul e Iberia)
+# Extensão do Concierge Estratégico — DS-160 e check-in automático (Azul, GOL e Iberia)
 
 Painel lateral do Chrome que preenche o DS-160 (ceac.state.gov) com as respostas que o cliente mandou pelo `ds160.html`.
 
@@ -52,4 +52,7 @@ Com o Chrome aberto, a extensão confere a cada 10 minutos a fila de check-in do
 ### Iberia (desde 30/11/2026, v1.5.0)
 Mesmo robô, mesmo fluxo de envio. A Iberia não abre a reserva por link: o `checkin-iberia.js` entra em `iberia.com/br/autocheckin-online.pt/` com **sobrenome + localizador**, tentando os sobrenomes que o `lembrete-voo.js` manda em `sobrenomes` (tudo depois do 1º nome, depois os dois últimos, depois o último — a Iberia recusou "SANZ" e aceitou "JUNIOR SANZ"). Seleciona voo e todos os passageiros, aceita a declaração de mercadorias perigosas e segue. Telas depois disso (dados de documento/API, assento, extras, cartão) ainda não foram vistas no site real: dado obrigatório vazio, cobrança ou pagamento fazem o robô parar e pedir o manual; ofertas são recusadas. **Primeiro voo real da Iberia: acompanhar o resultado no grupo de gestão.**
 
-Arquivos: `checkin-robo.js` (background), `checkin-azul.js` (site da Azul), `checkin-iberia.js` (site da Iberia), `cartao.html/js` (gera o PDF), `opcoes.html/js`, `pdf-reserva.js` (**cópia** do `pdf-reserva.js` da raiz do repo — mudou um, copie no outro), `vendor/` (qrcode-generator e html2pdf.js, MIT), `icones/logo-concierge.png`.
+### GOL (desde 30/11/2026, v1.6.0)
+Mesmo robô, mesmo fluxo de envio. A GOL não abre a reserva por link: o `checkin-gol.js` entra em `b2c.voegol.com.br/check-in/` com **localizador + origem** (digita o IATA letra por letra e escolhe o aeroporto na lista), clica em Buscar e espera a reserva carregar (10–20 s). Em "Próximas viagens" escolhe o trecho certo (origem e destino) e clica em "Fazer check-in" — ou em "Acessar cartão de embarque" se o check-in já estiver feito. No cartão de embarque passa por cada passageiro (uma aba por nome) e lê o QR de cada um. Conferido no site real em 30/11/2026 (reserva FBUZUD, 4 passageiros, check-in já feito: busca, lista e os 4 cartões lidos). As telas entre "Fazer check-in" e o cartão (passageiros, termos, assento, extras) ainda não foram vistas: termos/declarações são marcados, ofertas recusadas, e dado obrigatório vazio, cobrança ou pagamento fazem o robô parar e pedir o manual. **Primeiro voo real da GOL ainda sem check-in: acompanhar o resultado no grupo de gestão.**
+
+Arquivos: `checkin-robo.js` (background), `checkin-azul.js` (site da Azul), `checkin-gol.js` (site da GOL), `checkin-iberia.js` (site da Iberia), `cartao.html/js` (gera o PDF), `opcoes.html/js`, `pdf-reserva.js` (**cópia** do `pdf-reserva.js` da raiz do repo — mudou um, copie no outro), `vendor/` (qrcode-generator e html2pdf.js, MIT), `icones/logo-concierge.png`.
