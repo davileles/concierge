@@ -2034,7 +2034,7 @@ header.topo{position:sticky;top:0;z-index:150;height:var(--topo-h);display:flex;
             <label>Tipo de tarifa</label>
             <div class="btn-row" style="gap:6px">
               <button type="button" id="dp-tipo-milhas"  class="btn btn-sm btn-accent" style="flex:1" onclick="setTipoDisp('milhas')">✈️ Milhas</button>
-              <button type="button" id="dp-tipo-pagante" class="btn btn-sm btn-ghost"  style="flex:1" onclick="setTipoDisp('pagante')">💵 Tarifa pagante</button>
+              <button type="button" id="dp-tipo-pagante" class="btn btn-sm btn-ghost"  style="flex:1" onclick="setTipoDisp('pagante')">💲 Tarifa pagante</button>
             </div>
           </div>
           <div class="g2">
@@ -2044,6 +2044,14 @@ header.topo{position:sticky;top:0;z-index:150;height:var(--topo-h);display:flex;
           <div class="g2">
             <div class="field"><label>🛫 Data de ida</label><input type="date" id="dp-data-ida" onchange="onDispChange()"/></div>
             <div class="field"><label>🛬 Data de volta <span class="tag">opcional</span></label><input type="date" id="dp-data-volta" data-data-de="dp-data-ida" onchange="onDispChange()"/></div>
+          </div>
+          <div class="g2">
+            <div class="field"><label>🛫 Ida · partida</label><input type="time" id="dp-ida-partida" onchange="onDispChange()" oninput="onDispChange()"/></div>
+            <div class="field"><label>🛫 Ida · chegada</label><input type="time" id="dp-ida-chegada" onchange="onDispChange()" oninput="onDispChange()"/></div>
+          </div>
+          <div class="g2">
+            <div class="field"><label>🛬 Volta · partida</label><input type="time" id="dp-volta-partida" onchange="onDispChange()" oninput="onDispChange()"/></div>
+            <div class="field"><label>🛬 Volta · chegada</label><input type="time" id="dp-volta-chegada" onchange="onDispChange()" oninput="onDispChange()"/></div>
           </div>
           <div class="g2">
             <div class="field"><label>Cia aérea</label><select id="dp-cia" onchange="onDispChange()"></select></div>
@@ -8194,6 +8202,13 @@ var VARS_RESERVA = [
   { label: '{{disp_tarifa}}',            desc: 'Alerta de disponibilidade: tarifa pagante total (R$, sem prefixo)' },
   { label: '{{disp_economia}}',          desc: 'Alerta de disponibilidade: tarifa pagante - custo total (R$, sem prefixo)' },
   { label: '{{disp_comparativo}}',       desc: 'Alerta de disponibilidade: frase comparando com a tarifa pagante (some se vazia)' },
+  { label: '{{disp_tipo_frase}}',        desc: 'Alerta de disponibilidade: "disponibilidade em milhas" ou "uma boa tarifa em dinheiro"' },
+  { label: '{{disp_trecho_ida}}',        desc: 'Alerta de disponibilidade: origem ➔ destino' },
+  { label: '{{disp_trecho_volta}}',      desc: 'Alerta de disponibilidade: destino ➔ origem (some sem volta)' },
+  { label: '{{disp_horario_ida}}',       desc: 'Alerta de disponibilidade: partida ➔ chegada da ida, (+1) se chega no dia seguinte' },
+  { label: '{{disp_horario_volta}}',     desc: 'Alerta de disponibilidade: partida ➔ chegada da volta (some sem volta)' },
+  { label: '{{disp_cia_volta}}',         desc: 'Alerta de disponibilidade: cia aérea, só quando há volta' },
+  { label: '{{disp_classe_volta}}',      desc: 'Alerta de disponibilidade: classe, só quando há volta' },
   { label: '{{disp_tipo}}',              desc: 'Alerta de disponibilidade: "milhas" ou "tarifa pagante"' },
   { label: '{{disp_valor_pax}}',         desc: 'Alerta de disponibilidade (pagante): valor por passageiro (R$, sem prefixo)' },
   { label: '{{disp_valor_total}}',       desc: 'Alerta de disponibilidade (pagante): valor total (R$, sem prefixo)' },
@@ -9002,10 +9017,53 @@ function setTipoDisp(t) {
 
 function limparDisp() {
   ['dp-origem','dp-destino','dp-data-ida','dp-data-volta','dp-cia','dp-classe','dp-programa',
-   'dp-milheiro','dp-milhas','dp-taxas','dp-tarifa','dp-obs','dp-valor-pax','dp-parcelas'].forEach(function(id){ setVal(id, ''); });
+   'dp-milheiro','dp-milhas','dp-taxas','dp-tarifa','dp-obs','dp-valor-pax','dp-parcelas',
+   'dp-ida-partida','dp-ida-chegada','dp-volta-partida','dp-volta-chegada'].forEach(function(id){ setVal(id, ''); });
   setVal('dp-pax', '1');
   setVal('dp-pax-pag', '1');
   onDispararChange();
+}
+
+// Horario do trecho: "08:40 ➔ 16:10", "+1" quando chega no dia seguinte;
+// so partida → "saída às 08:40"; so chegada → "chegada às 16:10".
+function fmtHorarioDisp(part, cheg) {
+  part = String(part || '').trim(); cheg = String(cheg || '').trim();
+  if (part && cheg) {
+    var mp = minutosDeHora(part), mc = minutosDeHora(cheg);
+    return part + ' ➔ ' + cheg + ((mp != null && mc != null && mc < mp) ? ' (+1)' : '');
+  }
+  if (part) return 'saída às ' + part;
+  if (cheg) return 'chegada às ' + cheg;
+  return '';
+}
+
+// Variaveis de voo comuns aos dois tipos. As "_volta" so existem se houver
+// data de volta, para o bloco 🛬 Volta sumir inteiro em viagem so de ida.
+function extrasDispComuns(pax) {
+  var ida = getVal('dp-data-ida'), volta = getVal('dp-data-volta');
+  var org = localDe(getVal('dp-origem')), dst = localDe(getVal('dp-destino'));
+  var cia = getVal('dp-cia'), cls = getVal('dp-classe');
+  var obs = String(getVal('dp-obs') || '').trim();
+  var datas = [];
+  if (ida)   datas.push('🛫 ' + fmtDate(ida));
+  if (volta) datas.push('🛬 ' + fmtDate(volta));
+  return {
+    disp_origem:        org,
+    disp_destino:       dst,
+    disp_trecho_ida:    (org && dst) ? org + ' ➔ ' + dst : '',
+    disp_trecho_volta:  (volta && org && dst) ? dst + ' ➔ ' + org : '',
+    disp_data_ida:      ida   ? fmtDate(ida)   : '',
+    disp_data_volta:    volta ? fmtDate(volta) : '',
+    disp_datas:         datas.join('\n'),
+    disp_horario_ida:   fmtHorarioDisp(getVal('dp-ida-partida'), getVal('dp-ida-chegada')),
+    disp_horario_volta: volta ? fmtHorarioDisp(getVal('dp-volta-partida'), getVal('dp-volta-chegada')) : '',
+    disp_cia:           cia,
+    disp_cia_volta:     volta ? cia : '',
+    disp_classe:        cls,
+    disp_classe_volta:  volta ? cls : '',
+    disp_pax:           String(pax),
+    disp_obs:           obs ? ('ℹ️ ' + obs) : ''
+  };
 }
 
 function montarExtrasDisp() {
@@ -9019,12 +9077,6 @@ function montarExtrasDisp() {
   var custo   = valorMi + taxas;
   var tarifa  = parseValorBR(getVal('dp-tarifa'));
   var eco     = (tarifa && valorMi) ? tarifa - custo : 0;
-  var ida     = getVal('dp-data-ida'), volta = getVal('dp-data-volta');
-  var obs     = String(getVal('dp-obs') || '').trim();
-
-  var datas = [];
-  if (ida)   datas.push('🛫 ' + fmtDate(ida));
-  if (volta) datas.push('🛬 ' + fmtDate(volta));
 
   var comp = '';
   if (tarifa && valorMi) {
@@ -9033,17 +9085,10 @@ function montarExtrasDisp() {
       : 'Em dinheiro, a mesma viagem sai por R$ ' + fmtBRL(tarifa) + '.';
   }
 
-  return {
-    disp_origem:         localDe(getVal('dp-origem')),
-    disp_destino:        localDe(getVal('dp-destino')),
-    disp_data_ida:       ida   ? fmtDate(ida)   : '',
-    disp_data_volta:     volta ? fmtDate(volta) : '',
-    disp_datas:          datas.join('\n'),
-    disp_cia:            getVal('dp-cia'),
-    disp_classe:         getVal('dp-classe'),
+  var r = extrasDispComuns(pax);
+  var m = {
     disp_programa:       getVal('dp-programa'),
     disp_milhas:         milhas ? fmtPontos(milhas) : '',
-    disp_pax:            String(pax),
     disp_milhas_total:   total ? fmtPontos(total) : '',
     disp_taxas:          taxas ? fmtBRL(taxas) : '',
     disp_valor_milheiro: vm ? fmtBRL(vm) : '',
@@ -9053,38 +9098,26 @@ function montarExtrasDisp() {
     disp_economia:       eco > 0 ? fmtBRL(eco) : '',
     disp_comparativo:    comp,
     disp_tipo:           'milhas',
-    disp_obs:            obs ? ('ℹ️ ' + obs) : ''
+    disp_tipo_frase:     'disponibilidade em milhas'
   };
+  for (var k in m) r[k] = m[k];
+  return r;
 }
 
-// Modo tarifa pagante: sem programa/milhas/taxas. disp_tarifa recebe o total
-// para modelos antigos que ja mostram a tarifa; variaveis de milhas ficam vazias.
+// Modo tarifa pagante: sem programa/milhas/taxas; as variaveis de milhas
+// ficam vazias e suas linhas saem da mensagem.
 function montarExtrasDispPagante() {
   var pax    = parseInt(getVal('dp-pax-pag'), 10) || 1;
   var vpax   = parseValorBR(getVal('dp-valor-pax'));
   var total  = vpax * pax;
-  var ida    = getVal('dp-data-ida'), volta = getVal('dp-data-volta');
-  var obs    = String(getVal('dp-obs') || '').trim();
   var parc   = String(getVal('dp-parcelas') || '').trim();
-  var datas = [];
-  if (ida)   datas.push('🛫 ' + fmtDate(ida));
-  if (volta) datas.push('🛬 ' + fmtDate(volta));
-  return {
-    disp_origem:      localDe(getVal('dp-origem')),
-    disp_destino:     localDe(getVal('dp-destino')),
-    disp_data_ida:    ida   ? fmtDate(ida)   : '',
-    disp_data_volta:  volta ? fmtDate(volta) : '',
-    disp_datas:       datas.join('\n'),
-    disp_cia:         getVal('dp-cia'),
-    disp_classe:      getVal('dp-classe'),
-    disp_pax:         String(pax),
-    disp_valor_pax:   vpax  ? fmtBRL(vpax)  : '',
-    disp_valor_total: total ? fmtBRL(total) : '',
-    disp_tarifa:      total ? fmtBRL(total) : '',
-    disp_parcelas:    parc,
-    disp_tipo:        'tarifa pagante',
-    disp_obs:         obs ? ('ℹ️ ' + obs) : ''
-  };
+  var r = extrasDispComuns(pax);
+  r.disp_valor_pax   = vpax  ? fmtBRL(vpax)  : '';
+  r.disp_valor_total = total ? fmtBRL(total) : '';
+  r.disp_parcelas    = parc;
+  r.disp_tipo        = 'tarifa pagante';
+  r.disp_tipo_frase  = 'uma boa tarifa em dinheiro';
+  return r;
 }
 
 // Remove linhas que contenham variavel {{disp_...}} nao resolvida (campo vazio).
