@@ -2030,6 +2030,13 @@ header.topo{position:sticky;top:0;z-index:150;height:var(--topo-h);display:flex;
         <!-- ALERTA DE DISPONIBILIDADE (aparece so quando o modelo usa variaveis disp_) -->
         <div class="card" id="d-disp-card" style="margin-bottom:0;display:none">
           <div class="card-title">🔔 Alerta de disponibilidade</div>
+          <div class="field">
+            <label>Tipo de tarifa</label>
+            <div class="btn-row" style="gap:6px">
+              <button type="button" id="dp-tipo-milhas"  class="btn btn-sm btn-accent" style="flex:1" onclick="setTipoDisp('milhas')">✈️ Milhas</button>
+              <button type="button" id="dp-tipo-pagante" class="btn btn-sm btn-ghost"  style="flex:1" onclick="setTipoDisp('pagante')">💵 Tarifa pagante</button>
+            </div>
+          </div>
           <div class="g2">
             <div class="field"><label>Origem</label><div class="iata-wrap"><input type="text" id="dp-origem" placeholder="Ex: GRU ou São Paulo" autocomplete="off" oninput="iataAutocomplete(this,this.nextElementSibling);onDispChange()" onkeydown="iataKeydown(event,this,this.nextElementSibling)" onblur="onDispChange()"/><div class="iata-dropdown" onmouseup="setTimeout(onDispChange,0)"></div></div></div>
             <div class="field"><label>Destino</label><div class="iata-wrap"><input type="text" id="dp-destino" placeholder="Ex: LIS ou Lisboa" autocomplete="off" oninput="iataAutocomplete(this,this.nextElementSibling);onDispChange()" onkeydown="iataKeydown(event,this,this.nextElementSibling)" onblur="onDispChange()"/><div class="iata-dropdown" onmouseup="setTimeout(onDispChange,0)"></div></div></div>
@@ -2042,6 +2049,7 @@ header.topo{position:sticky;top:0;z-index:150;height:var(--topo-h);display:flex;
             <div class="field"><label>Cia aérea</label><select id="dp-cia" onchange="onDispChange()"></select></div>
             <div class="field"><label>Classe</label><select id="dp-classe" onchange="onDispChange()"></select></div>
           </div>
+          <div id="dp-campos-milhas">
           <div class="g2">
             <div class="field"><label>Programa de fidelidade</label><select id="dp-programa" onchange="onDispProgramaChange()"></select></div>
             <div class="field"><label>Valor do milheiro <span class="tag">R$ · automático</span></label><input type="text" id="dp-milheiro" placeholder="Ex: 16,00" oninput="onDispChange()"/></div>
@@ -2054,6 +2062,14 @@ header.topo{position:sticky;top:0;z-index:150;height:var(--topo-h);display:flex;
             <div class="field"><label>Taxas por passageiro <span class="tag">R$</span></label><input type="text" id="dp-taxas" placeholder="Ex: 350,00" oninput="onDispChange()"/></div>
             <div class="field"><label>Tarifa pagante total <span class="tag">R$ · opcional</span></label><input type="text" id="dp-tarifa" placeholder="Ex: 9.800,00" oninput="onDispChange()"/></div>
           </div>
+          </div>
+          <div id="dp-campos-pagante" style="display:none">
+          <div class="g2">
+            <div class="field"><label>Valor por passageiro <span class="tag">R$ · com taxas</span></label><input type="text" id="dp-valor-pax" placeholder="Ex: 2.450,00" oninput="onDispChange()"/></div>
+            <div class="field"><label>Passageiros</label><input type="number" id="dp-pax-pag" min="1" value="1" oninput="onDispChange()"/></div>
+          </div>
+          <div class="field"><label>Condição de pagamento <span class="tag">opcional</span></label><input type="text" id="dp-parcelas" placeholder="Ex: em até 10x sem juros" oninput="onDispChange()"/></div>
+          </div>
           <div class="field">
             <label>Observação <span class="tag">opcional</span></label>
             <textarea id="dp-obs" rows="2" style="min-height:52px" placeholder="Ex: Voo direto, saída às 23h45. Há 4 assentos nesse valor." oninput="onDispChange()"></textarea>
@@ -2061,7 +2077,7 @@ header.topo{position:sticky;top:0;z-index:150;height:var(--topo-h);display:flex;
           <div class="btn-row" style="gap:6px">
             <button type="button" class="btn btn-sm btn-ghost" style="flex:1" onclick="limparDisp()">🧹 Limpar campos</button>
           </div>
-          <p style="font-size:11px;color:var(--muted2);margin:8px 0 0">Linhas sem informação são removidas da mensagem. Valor das milhas = total de milhas × milheiro do programa (Configuração → Valor dos Pontos).</p>
+          <p style="font-size:11px;color:var(--muted2);margin:8px 0 0">Linhas sem informação são removidas da mensagem — o mesmo modelo serve para milhas e tarifa pagante. Valor das milhas = total de milhas × milheiro do programa (Configuração → Valor dos Pontos).</p>
         </div>
 
       </div>
@@ -8178,6 +8194,10 @@ var VARS_RESERVA = [
   { label: '{{disp_tarifa}}',            desc: 'Alerta de disponibilidade: tarifa pagante total (R$, sem prefixo)' },
   { label: '{{disp_economia}}',          desc: 'Alerta de disponibilidade: tarifa pagante - custo total (R$, sem prefixo)' },
   { label: '{{disp_comparativo}}',       desc: 'Alerta de disponibilidade: frase comparando com a tarifa pagante (some se vazia)' },
+  { label: '{{disp_tipo}}',              desc: 'Alerta de disponibilidade: "milhas" ou "tarifa pagante"' },
+  { label: '{{disp_valor_pax}}',         desc: 'Alerta de disponibilidade (pagante): valor por passageiro (R$, sem prefixo)' },
+  { label: '{{disp_valor_total}}',       desc: 'Alerta de disponibilidade (pagante): valor total (R$, sem prefixo)' },
+  { label: '{{disp_parcelas}}',          desc: 'Alerta de disponibilidade (pagante): condição de pagamento (some se vazia)' },
   { label: '{{disp_obs}}',               desc: 'Alerta de disponibilidade: observacao livre (some se vazia)' },
 ];
 
@@ -8960,14 +8980,36 @@ function onDispProgramaChange() {
 
 function onDispChange() { onDispararChange(); }
 
+// Tipo do alerta: 'milhas' (padrao) ou 'pagante'. Troca os campos do card;
+// as variaveis do outro modo ficam vazias e suas linhas saem da mensagem.
+var _tipoDisp = 'milhas';
+function setTipoDisp(t) {
+  _tipoDisp = (t === 'pagante') ? 'pagante' : 'milhas';
+  var pag = _tipoDisp === 'pagante';
+  var bm = document.getElementById('dp-tipo-milhas');
+  var bp = document.getElementById('dp-tipo-pagante');
+  if (bm) bm.className = 'btn btn-sm ' + (pag ? 'btn-ghost' : 'btn-accent');
+  if (bp) bp.className = 'btn btn-sm ' + (pag ? 'btn-accent' : 'btn-ghost');
+  var cm = document.getElementById('dp-campos-milhas');
+  var cp = document.getElementById('dp-campos-pagante');
+  if (cm) cm.style.display = pag ? 'none' : 'block';
+  if (cp) cp.style.display = pag ? 'block' : 'none';
+  // Passageiros e compartilhado entre os modos
+  if (pag) setVal('dp-pax-pag', getVal('dp-pax') || '1');
+  else     setVal('dp-pax', getVal('dp-pax-pag') || '1');
+  onDispararChange();
+}
+
 function limparDisp() {
   ['dp-origem','dp-destino','dp-data-ida','dp-data-volta','dp-cia','dp-classe','dp-programa',
-   'dp-milheiro','dp-milhas','dp-taxas','dp-tarifa','dp-obs'].forEach(function(id){ setVal(id, ''); });
+   'dp-milheiro','dp-milhas','dp-taxas','dp-tarifa','dp-obs','dp-valor-pax','dp-parcelas'].forEach(function(id){ setVal(id, ''); });
   setVal('dp-pax', '1');
+  setVal('dp-pax-pag', '1');
   onDispararChange();
 }
 
 function montarExtrasDisp() {
+  if (_tipoDisp === 'pagante') return montarExtrasDispPagante();
   var pax     = parseInt(getVal('dp-pax'), 10) || 1;
   var milhas  = parseValorBR(getVal('dp-milhas'));
   var total   = milhas * pax;
@@ -9010,7 +9052,38 @@ function montarExtrasDisp() {
     disp_tarifa:         tarifa ? fmtBRL(tarifa) : '',
     disp_economia:       eco > 0 ? fmtBRL(eco) : '',
     disp_comparativo:    comp,
+    disp_tipo:           'milhas',
     disp_obs:            obs ? ('ℹ️ ' + obs) : ''
+  };
+}
+
+// Modo tarifa pagante: sem programa/milhas/taxas. disp_tarifa recebe o total
+// para modelos antigos que ja mostram a tarifa; variaveis de milhas ficam vazias.
+function montarExtrasDispPagante() {
+  var pax    = parseInt(getVal('dp-pax-pag'), 10) || 1;
+  var vpax   = parseValorBR(getVal('dp-valor-pax'));
+  var total  = vpax * pax;
+  var ida    = getVal('dp-data-ida'), volta = getVal('dp-data-volta');
+  var obs    = String(getVal('dp-obs') || '').trim();
+  var parc   = String(getVal('dp-parcelas') || '').trim();
+  var datas = [];
+  if (ida)   datas.push('🛫 ' + fmtDate(ida));
+  if (volta) datas.push('🛬 ' + fmtDate(volta));
+  return {
+    disp_origem:      localDe(getVal('dp-origem')),
+    disp_destino:     localDe(getVal('dp-destino')),
+    disp_data_ida:    ida   ? fmtDate(ida)   : '',
+    disp_data_volta:  volta ? fmtDate(volta) : '',
+    disp_datas:       datas.join('\n'),
+    disp_cia:         getVal('dp-cia'),
+    disp_classe:      getVal('dp-classe'),
+    disp_pax:         String(pax),
+    disp_valor_pax:   vpax  ? fmtBRL(vpax)  : '',
+    disp_valor_total: total ? fmtBRL(total) : '',
+    disp_tarifa:      total ? fmtBRL(total) : '',
+    disp_parcelas:    parc,
+    disp_tipo:        'tarifa pagante',
+    disp_obs:         obs ? ('ℹ️ ' + obs) : ''
   };
 }
 
