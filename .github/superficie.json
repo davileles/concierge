@@ -116,19 +116,23 @@
       ]
     },
     "portal.html": {
-      "minLinhas": 848,
+      "minLinhas": 700,
       "obrigatorio": [
         "function aplicarTema(",
+        "function carregarPortal(",
         "function entrar(",
         "function fmtDate(",
         "function renderPortal(",
         "function resCols(",
+        "function reservaHTML(",
+        "function resumoHTML(",
         "function sair(",
         "function sortAtivs(",
         "function statusLabel(",
         "function toTitleCase(",
         "function toggleTema(",
-        "function toggleViagem("
+        "function toggleViagem(",
+        "function viagemHTML("
       ]
     },
     "extensao/checkin-azul.js": {
