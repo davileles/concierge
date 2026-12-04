@@ -582,7 +582,7 @@ function resCols(r) {
 
 var ROT_ESTRATEGIA = {
   resgate: 'Resgate com pontos', pontos_dinheiro: 'Pontos + dinheiro', balcao: 'Emissão com milhas de terceiros',
-  acumulo: 'Compra com acúmulo de pontos', pacote: 'Pacote aéreo + hospedagem'
+  acumulo: 'Compra com acúmulo de pontos', pacote: 'Pacote aéreo + hospedagem', desconto: 'Compra com desconto'
 };
 
 function reservaHTML(r) {
@@ -598,7 +598,7 @@ function reservaHTML(r) {
   if (r.pagamento || temEco) {
     rodape = '<div class="reserva-rodape">'
       + '<div class="pagto">' + (r.pagamento ? '<label>Pagamento</label><span>' + esc(r.pagamento) + '</span>' : '')
-      + (r.estrategia && ROT_ESTRATEGIA[r.estrategia] ? '<em>' + esc(ROT_ESTRATEGIA[r.estrategia]) + '</em>' : '') + '</div>'
+      + (r.estrategia && ROT_ESTRATEGIA[r.estrategia] ? '<em>' + esc(ROT_ESTRATEGIA[r.estrategia]) + (r.beneficio ? ' · ' + esc(r.beneficio) : '') + '</em>' : '') + '</div>'
       + (temEco ? '<div class="eco"><label>Economia</label><b class="num">R$ ' + fmtBRL(r.economia) + '</b></div>' : '')
       + '</div>';
   }

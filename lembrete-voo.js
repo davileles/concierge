@@ -422,6 +422,14 @@ function calcularEconomiaPacote(r) {
     detalhe: `Aéreo avulso R$ ${fmtBRL(refA)} + hospedagem avulsa R$ ${fmtBRL(refH)} − ${partes.join(' − ')}` };
 }
 
+// Desconto de uma reserva em dinheiro: valor normal (sem o beneficio) − valor pago (igual ao painel).
+function descontoDinheiro(r) {
+  const normal = parseValorBR(r.valorNormal);
+  const pago   = parseValorBR(r.tipoEmissao === 'dinheiro_acumulo' ? r.valorAcumulo : r.valorDinheiro);
+  if (!normal || !pago || normal <= pago) return { valor: 0, normal: 0, pago: 0 };
+  return { valor: normal - pago, normal, pago };
+}
+
 function calcularEconomia(r) {
   const vazio = { valor: 0, modo: null, detalhe: '' };
   if (!r) return vazio;
@@ -478,9 +486,21 @@ function calcularEconomia(r) {
     const progA = (r.tipo === 'voo') ? (r.programaAcumuloVoo || '') : (r.programaAcumulo || '');
     const ptsA  = parseValorBR(r.milhasAcumulo);
     const vmA   = valorMilheiro(progA);
-    if (!ptsA || !vmA) return vazio;
-    return { valor: ptsA / 1000 * vmA, modo: 'acumulo',
-      detalhe: `${fmtPontos(ptsA)} ${progA} acumulados a R$ ${fmtBRL(vmA)}/mil` };
+    const valA  = (ptsA && vmA) ? ptsA / 1000 * vmA : 0;
+    const dscA  = descontoDinheiro(r);
+    if (!valA && !dscA.valor) return vazio;
+    const detA = [];
+    if (dscA.valor) detA.push(`Valor normal R$ ${fmtBRL(dscA.normal)} − valor pago R$ ${fmtBRL(dscA.pago)}` + (r.beneficio ? ` (${r.beneficio})` : ''));
+    if (valA) detA.push(`${fmtPontos(ptsA)} ${progA} acumulados a R$ ${fmtBRL(vmA)}/mil`);
+    return { valor: valA + dscA.valor, modo: valA ? 'acumulo' : 'desconto', detalhe: detA.join(' + ') };
+  }
+
+  // Em dinheiro: economia = valor normal (sem o beneficio) − valor pago (igual ao painel)
+  if (te === 'dinheiro') {
+    const dscD = descontoDinheiro(r);
+    if (!dscD.valor) return vazio;
+    return { valor: dscD.valor, modo: 'desconto',
+      detalhe: `Valor normal R$ ${fmtBRL(dscD.normal)} − valor pago R$ ${fmtBRL(dscD.pago)}` + (r.beneficio ? ` (${r.beneficio})` : '') };
   }
 
   return vazio;
@@ -521,6 +541,8 @@ function interpolar(texto, cli, res, viagem, viagens) {
     t = rv(t, 'milhas',              res.milhas   || '');
     t = rv(t, 'milhas_total',        res.milhasTotal || '');
     t = rv(t, 'parte_dinheiro',      res.tipoEmissao === 'pontos_dinheiro' ? (res.valorParteDinheiro || '') : '');
+    t = rv(t, 'valor_normal',        /^dinheiro/.test(res.tipoEmissao || '') ? (res.valorNormal || '') : '');
+    t = rv(t, 'beneficio',           /^dinheiro/.test(res.tipoEmissao || '') ? (res.beneficio || '') : '');
     t = rv(t, 'pax',                 res.pax      || '');
     t = rv(t, 'passageiros',         nomesPassageiros(res).join(', '));
     t = rv(t, 'hotel',               res.hotelNome || '');
