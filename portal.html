@@ -247,6 +247,44 @@ svg.ic { width: 1em; height: 1em; flex: none; fill: none; stroke: currentColor; 
 .rodape { text-align: center; color: var(--muted); font-size: 12px; padding-top: 6px; }
 .rodape b { font-family: var(--serif); font-weight: 400; font-size: 15px; color: var(--ink2); display: block; margin-bottom: 2px; }
 
+/* Mapa de rotas */
+.mapa-card { background: var(--night); color: var(--on-night); border-radius: 16px; overflow: hidden; box-shadow: var(--sombra); }
+.mapa-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 16px 12px 6px; text-align: center; }
+.mapa-stat b { display: block; font-family: var(--serif); font-weight: 400; font-size: 26px; line-height: 1.05; color: var(--gold-cl); }
+.mapa-stat span { font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--on-night-2); }
+.mapa-volta { text-align: center; font-size: 12.5px; color: var(--on-night-2); padding: 2px 14px 8px; }
+.mapa-svg { display: block; width: 100%; height: auto; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.mapa-terra { fill: rgba(244,239,231,.085); stroke: rgba(244,239,231,.17); stroke-linejoin: round; }
+.mapa-arco { fill: none; stroke: var(--gold); stroke-linecap: round; transition: opacity .25s, stroke .25s; }
+.mapa-arco.futura { stroke: var(--gold-cl); opacity: .8; }
+.mapa-toque { fill: none; stroke: transparent; cursor: pointer; pointer-events: stroke; }
+.mapa-ponto { fill: var(--gold-cl); stroke: var(--night); cursor: pointer; transition: opacity .25s; }
+.mapa-ponto-toque { fill: transparent; cursor: pointer; }
+.mapa-rot { fill: var(--on-night); font-family: var(--sans); font-weight: 700; letter-spacing: .04em; paint-order: stroke; stroke: var(--night); stroke-linejoin: round; pointer-events: none; transition: opacity .25s; }
+.mapa-aviao { fill: #fff; pointer-events: none; }
+.mapa-onda { fill: none; stroke: var(--gold-cl); pointer-events: none; }
+.mapa-svg.tem-sel .mapa-arco, .mapa-svg.tem-sel .mapa-ponto, .mapa-svg.tem-sel .mapa-rot { opacity: .22; }
+.mapa-svg.tem-sel .mapa-arco.sel { opacity: 1; stroke: #fff; }
+.mapa-svg.tem-sel .mapa-ponto.sel, .mapa-svg.tem-sel .mapa-rot.sel { opacity: 1; }
+.mapa-barra { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 8px 14px 12px; font-size: 12px; color: var(--on-night-2); }
+.mapa-leg { display: flex; gap: 14px; align-items: center; }
+.mapa-leg i { display: inline-block; width: 22px; height: 0; border-top: 2px solid var(--gold); vertical-align: middle; margin-right: 6px; }
+.mapa-leg i.fut { border-top: 2px dashed var(--gold-cl); }
+.mapa-botoes { display: flex; gap: 8px; }
+.mapa-btn { font: 600 12px var(--sans); color: var(--on-night); background: rgba(244,239,231,.08); border: 1px solid var(--line-night); border-radius: 999px; padding: 7px 12px; cursor: pointer; white-space: nowrap; }
+.mapa-btn:active { background: rgba(244,239,231,.18); }
+.mapa-det { border-top: 1px solid var(--line-night); padding: 14px 16px 16px; min-height: 64px; }
+.mapa-det-dica { color: var(--on-night-2); font-size: 13.5px; }
+.mapa-det-tit { font-family: var(--serif); font-size: 24px; line-height: 1.15; }
+.mapa-det-sub { font-size: 12.5px; color: var(--on-night-2); margin-top: 3px; }
+.mapa-voo { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; padding: 10px 0; border-top: 1px solid var(--line-night); margin-top: 10px; }
+.mapa-voo + .mapa-voo { margin-top: 0; }
+.mapa-voo-a b { font-weight: 600; font-size: 14px; display: block; }
+.mapa-voo-a span { font-size: 12.5px; color: var(--on-night-2); }
+.mapa-voo-b { text-align: right; font-size: 12px; color: var(--on-night-2); white-space: nowrap; }
+.mapa-voo-b b { display: block; font-family: var(--serif); font-weight: 400; font-size: 17px; color: var(--gold-cl); }
+.mapa-selo { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; border: 1px solid var(--line-night); border-radius: 999px; padding: 2px 7px; margin-left: 6px; color: var(--gold-cl); vertical-align: middle; }
+
 @media (max-width: 480px) {
   .login-headline { font-size: 38px; }
   .hero-greeting { font-size: 34px; }
@@ -259,6 +297,8 @@ svg.ic { width: 1em; height: 1em; flex: none; fill: none; stroke: currentColor; 
   .reserva { padding: 14px; }
   .reserva-nome { font-size: 20px; }
   .estr { padding: 4px 14px; }
+  .mapa-stat b { font-size: 22px; }
+  .mapa-stat span { font-size: 9.5px; letter-spacing: .08em; }
 }
 @media (max-width: 360px) {
   .eco-hero-valor { font-size: 38px; }
@@ -329,6 +369,7 @@ svg.ic { width: 1em; height: 1em; flex: none; fill: none; stroke: currentColor; 
   </main>
 </div>
 
+<script src="mapa-mundo.js?v=1"></script>
 <script>
 var PROXY = 'https://cdv-proxy-production.up.railway.app';
 var _dados = null;
@@ -433,6 +474,11 @@ function sortAtivs(arr) {
     if (ia === -1) ia = ORDEM.length; if (ib === -1) ib = ORDEM.length;
     return ia - ib;
   });
+}
+// Ordem em que a viagem acontece (campo "quando" vem do servidor), nao a do cadastro.
+function porQuando(a, b) {
+  var qa = (a && a.quando) || '9999', qb = (b && b.quando) || '9999';
+  return qa < qb ? -1 : qa > qb ? 1 : 0;
 }
 
 // ══════════════════════════════════════════
@@ -632,6 +678,7 @@ function viagemHTML(v, vi, porId, hoje, aberta) {
     var r = a.reservaId ? porId[a.reservaId] : null;
     if (r && !vistos[r.id]) { vistos[r.id] = 1; reservas.push(r); }
   });
+  if (reservas.some(function(r){ return r.quando; })) reservas.sort(porQuando);
   var q = quandoViagem(v, hoje);
   var datas = v.inicio && v.fim ? fmtDataCurta(v.inicio) + ' a ' + fmtDataCurta(v.fim) : (v.inicio ? 'A partir de ' + fmtDataCurta(v.inicio) : '');
   var meta = junta([datas, reservas.length ? plural(reservas.length, 'reserva', 'reservas') : '']);
@@ -701,6 +748,8 @@ function renderPortal() {
   }
 
   var html = resumoHTML(rs);
+  _mapa = mapaPreparar(_dados.mapa, hoje, porId);
+  if (_mapa) html += mapaHTML(_mapa);
   if (viagens.length) {
     html += '<section class="secao"><div class="secao-topo"><div class="sobrelinha">Suas viagens</div>'
       + '<h2 class="secao-titulo">Reservas por viagem</h2></div>'
@@ -709,9 +758,234 @@ function renderPortal() {
   if (avulsas.length) {
     html += '<section class="secao"><div class="secao-topo"><div class="sobrelinha">' + (viagens.length ? 'Fora das viagens acima' : 'Suas reservas') + '</div>'
       + '<h2 class="secao-titulo">' + (viagens.length ? 'Outras reservas' : 'Reservas') + '</h2></div>'
-      + avulsas.map(reservaHTML).join('') + '</section>';
+      + avulsas.slice().sort(porQuando).map(reservaHTML).join('') + '</section>';
   }
   el.innerHTML = html;
+  mapaIniciar();
+}
+
+// ══════════════════════════════════════════
+//  MAPA DE ROTAS: trechos e aeroportos vem do servidor (_dados.mapa); o contorno
+//  dos continentes vem de mapa-mundo.js (window.MAPA_MUNDO). Sem um dos dois, nao aparece.
+// ══════════════════════════════════════════
+var _mapa = null;
+function mapaXY(lat, lng) { return [(lng + 180) / 360 * 1000, (90 - lat) / 180 * 500]; }
+function mapaNum(n) { return (Math.round(n * 10) / 10); }
+// Caminho mais curto sobre o globo entre dois pontos, ja no desenho (corta na linha de data).
+function mapaArco(a, b) {
+  var rad = Math.PI / 180, f1 = a.lat * rad, l1 = a.lng * rad, f2 = b.lat * rad, l2 = b.lng * rad;
+  var d = 2 * Math.asin(Math.sqrt(Math.pow(Math.sin((f2 - f1) / 2), 2) + Math.cos(f1) * Math.cos(f2) * Math.pow(Math.sin((l2 - l1) / 2), 2)));
+  var n = Math.max(8, Math.min(48, Math.round(d / rad / 3))), s = '', ant = null;
+  for (var i = 0; i <= n; i++) {
+    var lat, lng, t = i / n;
+    if (d < 1e-6) { lat = a.lat; lng = a.lng; }
+    else {
+      var A = Math.sin((1 - t) * d) / Math.sin(d), B = Math.sin(t * d) / Math.sin(d);
+      var x = A * Math.cos(f1) * Math.cos(l1) + B * Math.cos(f2) * Math.cos(l2);
+      var y = A * Math.cos(f1) * Math.sin(l1) + B * Math.cos(f2) * Math.sin(l2);
+      var z = A * Math.sin(f1) + B * Math.sin(f2);
+      lat = Math.atan2(z, Math.sqrt(x * x + y * y)) / rad; lng = Math.atan2(y, x) / rad;
+    }
+    var p = mapaXY(lat, lng);
+    s += ((ant === null || Math.abs(p[0] - ant) > 500) ? 'M' : 'L') + mapaNum(p[0]) + ' ' + mapaNum(p[1]);
+    ant = p[0];
+  }
+  return s;
+}
+function mapaPreparar(m, hoje, porId) {
+  if (!m || !m.trechos || !m.trechos.length || !window.MAPA_MUNDO) return null;
+  var rotas = {}, ordem = [], visitas = {};
+  m.trechos.forEach(function(t){
+    if (!m.aeroportos[t.de] || !m.aeroportos[t.para]) return;
+    var k = t.de < t.para ? t.de + '-' + t.para : t.para + '-' + t.de;
+    if (!rotas[k]) { rotas[k] = { k: k, a: t.de, b: t.para, voos: [], feita: false }; ordem.push(k); }
+    t.futuro = String(t.data) > hoje;
+    if (!t.futuro) rotas[k].feita = true;
+    rotas[k].voos.push(t);
+    visitas[t.de] = (visitas[t.de] || 0) + 1; visitas[t.para] = (visitas[t.para] || 0) + 1;
+  });
+  if (!ordem.length) return null;
+  var cidades = {};
+  Object.keys(visitas).forEach(function(c){ cidades[m.aeroportos[c].cidade || c] = 1; });
+  return { m: m, rotas: rotas, ordem: ordem, visitas: visitas, hoje: hoje, porId: porId, modo: 'rotas', sel: null,
+    nCidades: Object.keys(cidades).length, animou: false, anim: 0 };
+}
+function mapaHTML(M) {
+  var m = M.m, voltas = m.km / 40075;
+  var voltaTxt = voltas >= 0.5 ? 'Isso dá ' + voltas.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + (voltas < 1.95 ? ' volta' : ' voltas') + ' ao redor da Terra.' : '';
+  function st(n, r) { return '<div class="mapa-stat"><b class="num">' + n + '</b><span>' + r + '</span></div>'; }
+  return '<section class="secao" id="secao-mapa"><div class="secao-topo"><div class="sobrelinha">Seu mapa</div>'
+    + '<h2 class="secao-titulo">Por onde você voa</h2>'
+    + '<p class="secao-desc">Toque em uma rota ou em uma cidade para ver os voos.</p></div>'
+    + '<div class="mapa-card fade-in"><div class="mapa-stats">'
+    + st(m.trechos.length, m.trechos.length === 1 ? 'voo' : 'voos') + st(M.nCidades, M.nCidades === 1 ? 'cidade' : 'cidades')
+    + st(m.paises || 1, m.paises === 1 ? 'país' : 'países') + st(fmtPontos(m.km), 'km') + '</div>'
+    + (voltaTxt ? '<div class="mapa-volta">' + voltaTxt + '</div>' : '')
+    + '<svg class="mapa-svg" id="mapa-svg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Mapa com as rotas dos seus voos"></svg>'
+    + '<div class="mapa-barra"><div class="mapa-leg"><span><i></i>já voados</span><span><i class="fut"></i>próximos</span></div>'
+    + '<div class="mapa-botoes"><button class="mapa-btn" id="mapa-btn-modo" onclick="mapaModo()">Ver o mundo</button>'
+    + '<button class="mapa-btn" onclick="mapaAnimar(true)">Ver de novo</button></div></div>'
+    + '<div class="mapa-det" id="mapa-det" aria-live="polite"></div></div></section>';
+}
+function mapaJanela(M) {
+  var mundo = [0, 28, 1000, 395];
+  if (M.modo === 'mundo') return mundo;
+  var x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  Object.keys(M.visitas).forEach(function(c){
+    var a = M.m.aeroportos[c], p = mapaXY(a.lat, a.lng);
+    x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]);
+  });
+  var w = (x1 - x0) * 1.3 + 30, h = (y1 - y0) * 1.3 + 30, R = 1.3;
+  if (w / h < R) w = h * R; else h = w / R;
+  if (w < 150) { w = 150; h = w / R; }
+  if (w >= 780 || h > 395) return mundo;
+  var cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  var x = Math.max(0, Math.min(1000 - w, cx - w / 2)), y = Math.max(20, Math.min(430 - h, cy - h / 2));
+  return [x, y, w, h];
+}
+function mapaDesenhar() {
+  var M = _mapa, svg = document.getElementById('mapa-svg');
+  if (!M || !svg) return;
+  var j = mapaJanela(M), s = j[2] / Math.max(280, Math.min(svg.clientWidth || 340, 720));
+  M.s = s;
+  svg.setAttribute('viewBox', j.map(mapaNum).join(' '));
+  var h = '<path class="mapa-terra" stroke-width="' + mapaNum(s * 0.7) + '" d="' + window.MAPA_MUNDO.d + '"/>';
+  M.ordem.forEach(function(k, i){
+    var r = M.rotas[k], d = mapaArco(M.m.aeroportos[r.a], M.m.aeroportos[r.b]);
+    h += '<path class="mapa-arco' + (r.feita ? '' : ' futura') + '" id="mapa-a' + i + '" data-k="' + k + '" stroke-width="' + mapaNum(s * 1.7) + '" d="' + d + '"/>'
+      + '<path class="mapa-toque" stroke-width="' + mapaNum(s * 20) + '" d="' + d + '" onclick="mapaSel(\'r\',\'' + k + '\')"/>';
+  });
+  var cods = Object.keys(M.visitas).sort(function(a, b){ return M.visitas[b] - M.visitas[a]; }), postos = [];
+  cods.forEach(function(c){
+    var a = M.m.aeroportos[c], p = mapaXY(a.lat, a.lng);
+    h += '<circle class="mapa-ponto" data-c="' + c + '" cx="' + mapaNum(p[0]) + '" cy="' + mapaNum(p[1]) + '" r="' + mapaNum(s * 3.6) + '" stroke-width="' + mapaNum(s * 1.3) + '"/>';
+  });
+  cods.forEach(function(c){
+    var a = M.m.aeroportos[c], p = mapaXY(a.lat, a.lng);
+    var livre = postos.every(function(q){ return Math.abs(q[0] - p[0]) > s * 30 || Math.abs(q[1] - p[1]) > s * 13; });
+    if (livre) postos.push(p);
+    h += '<text class="mapa-rot" data-c="' + c + '" x="' + mapaNum(p[0] + s * 6) + '" y="' + mapaNum(p[1] - s * 5) + '" font-size="' + mapaNum(s * 10.5) + '" stroke-width="' + mapaNum(s * 3) + '"' + (livre ? '' : ' data-extra="1" style="display:none"') + '>' + esc(c) + '</text>';
+    h += '<circle class="mapa-ponto-toque" cx="' + mapaNum(p[0]) + '" cy="' + mapaNum(p[1]) + '" r="' + mapaNum(s * 13) + '" onclick="mapaSel(\'a\',\'' + c + '\')"/>';
+  });
+  h += '<circle class="mapa-onda" id="mapa-onda" r="0" stroke-width="' + mapaNum(s * 1.2) + '" opacity="0"/>'
+    + '<circle class="mapa-aviao" id="mapa-aviao" r="' + mapaNum(s * 2.6) + '" opacity="0"/>';
+  svg.innerHTML = h;
+  mapaTracejar(true);
+  // antes da primeira animacao as rotas ficam escondidas (aparecem ao rolar ate o mapa)
+  var semMov = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!M.animou && !semMov) M.ordem.forEach(function(k, i){
+    var el = document.getElementById('mapa-a' + i);
+    if (el && el.getTotalLength) { var L = el.getTotalLength(); el.style.strokeDasharray = L + ' ' + L; el.style.strokeDashoffset = L; }
+  });
+  mapaMarcarSel();
+}
+// Estado final dos arcos: voados em linha cheia, proximos tracejados.
+function mapaTracejar(tudo) {
+  var M = _mapa; if (!M) return;
+  M.ordem.forEach(function(k, i){
+    var el = document.getElementById('mapa-a' + i); if (!el) return;
+    if (tudo) { el.style.strokeDasharray = M.rotas[k].feita ? '' : mapaNum(M.s * 5) + ' ' + mapaNum(M.s * 4.5); el.style.strokeDashoffset = ''; }
+  });
+}
+function mapaAnimar(forcar) {
+  var M = _mapa, svg = document.getElementById('mapa-svg');
+  if (!M || !svg) return;
+  if (M.animou && !forcar) return;
+  M.animou = true;
+  var vez = ++M.anim;
+  var semMov = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var aviao = document.getElementById('mapa-aviao'), onda = document.getElementById('mapa-onda');
+  if (semMov || !aviao || !aviao.getTotalLength) { mapaTracejar(true); return; }
+  var arcos = M.ordem.map(function(k, i){
+    var el = document.getElementById('mapa-a' + i), L = el.getTotalLength();
+    el.style.strokeDasharray = L + ' ' + L; el.style.strokeDashoffset = L;
+    // desenha no sentido do primeiro voo da rota
+    return { el: el, L: L, k: k, inv: M.rotas[k].voos[0].de !== M.rotas[k].a };
+  });
+  var dur = Math.max(170, Math.min(750, 5200 / arcos.length)), i = 0, ini = 0;
+  function passo(agora) {
+    if (vez !== M.anim || !document.getElementById('mapa-svg')) return;
+    if (i >= arcos.length) { aviao.setAttribute('opacity', 0); onda.setAttribute('opacity', 0); mapaTracejar(true); return; }
+    if (!ini) ini = agora;
+    var a = arcos[i], t = Math.min(1, (agora - ini) / dur), e = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    // getPointAtLength sempre anda de A para B; se o voo foi de B para A, anda ao contrario
+    var pos = a.inv ? a.L * (1 - e) : a.L * e, p = a.el.getPointAtLength(pos);
+    if (a.inv) { a.el.style.strokeDasharray = a.L + ' ' + a.L; a.el.style.strokeDashoffset = -a.L * (1 - e); }
+    else a.el.style.strokeDashoffset = a.L * (1 - e);
+    aviao.setAttribute('cx', p.x); aviao.setAttribute('cy', p.y); aviao.setAttribute('opacity', 1);
+    if (t >= 1) {
+      onda.setAttribute('cx', p.x); onda.setAttribute('cy', p.y);
+      if (!M.rotas[a.k].feita) a.el.style.strokeDasharray = mapaNum(M.s * 5) + ' ' + mapaNum(M.s * 4.5), a.el.style.strokeDashoffset = '';
+      i++; ini = 0;
+    } else if (i > 0) {
+      onda.setAttribute('r', mapaNum(M.s * (4 + 12 * t))); onda.setAttribute('opacity', mapaNum(.9 * (1 - t)));
+    }
+    requestAnimationFrame(passo);
+  }
+  requestAnimationFrame(passo);
+}
+function mapaModo() {
+  var M = _mapa; if (!M) return;
+  M.modo = M.modo === 'mundo' ? 'rotas' : 'mundo'; M.anim++;
+  document.getElementById('mapa-btn-modo').textContent = M.modo === 'mundo' ? 'Aproximar' : 'Ver o mundo';
+  mapaDesenhar();
+}
+function mapaMarcarSel() {
+  var M = _mapa, svg = document.getElementById('mapa-svg'); if (!M || !svg) return;
+  var sel = M.sel, ks = {}, cs = {};
+  if (sel && sel.tipo === 'r') { ks[sel.id] = 1; cs[M.rotas[sel.id].a] = 1; cs[M.rotas[sel.id].b] = 1; }
+  if (sel && sel.tipo === 'a') { cs[sel.id] = 1; M.ordem.forEach(function(k){ var r = M.rotas[k]; if (r.a === sel.id || r.b === sel.id) { ks[k] = 1; cs[r.a] = 1; cs[r.b] = 1; } }); }
+  svg.setAttribute('class', 'mapa-svg' + (sel ? ' tem-sel' : ''));
+  Array.prototype.forEach.call(svg.querySelectorAll('.mapa-arco'), function(el){ el.setAttribute('class', el.getAttribute('class').replace(' sel', '') + (ks[el.getAttribute('data-k')] ? ' sel' : '')); });
+  Array.prototype.forEach.call(svg.querySelectorAll('.mapa-ponto,.mapa-rot'), function(el){
+    var on = !!cs[el.getAttribute('data-c')];
+    el.setAttribute('class', el.getAttribute('class').replace(' sel', '') + (on ? ' sel' : ''));
+    if (el.getAttribute('data-extra')) el.style.display = (on && sel && (sel.tipo === 'r' || sel.id === el.getAttribute('data-c'))) ? '' : 'none';
+  });
+  mapaDetalhe();
+}
+function mapaSel(tipo, id) {
+  var M = _mapa; if (!M) return;
+  M.sel = (M.sel && M.sel.tipo === tipo && M.sel.id === id) ? null : { tipo: tipo, id: id };
+  mapaMarcarSel();
+}
+function mapaCidade(c) { var a = _mapa.m.aeroportos[c]; return (a && a.cidade) || c; }
+function mapaVooHTML(t, vistos) {
+  var M = _mapa, r = M.porId[t.reservaId];
+  var eco = r && r.economia > 0 && !vistos[t.reservaId] ? r.economia : 0;
+  vistos[t.reservaId] = 1;
+  return '<div class="mapa-voo"><div class="mapa-voo-a"><b>' + esc(t.de) + ' → ' + esc(t.para)
+    + (t.futuro ? '<span class="mapa-selo">a voar</span>' : '') + '</b><span>'
+    + esc(junta([fmtDataCurta(t.data), t.hora, junta2(t.cia, t.voo), t.viagem])) + '</span></div>'
+    + '<div class="mapa-voo-b">' + (eco ? '<b class="num">R$ ' + fmtBRLCurto(eco) + '</b>economia' : fmtPontos(t.km) + ' km') + '</div></div>';
+}
+function junta2(a, b) { return [a, b].filter(Boolean).join(' '); }
+function mapaDetalhe() {
+  var M = _mapa, el = document.getElementById('mapa-det'); if (!M || !el) return;
+  var sel = M.sel, vistos = {};
+  if (!sel) { el.innerHTML = '<div class="mapa-det-dica">Toque em uma rota ou em uma cidade do mapa.</div>'; return; }
+  var voos, tit, sub;
+  if (sel.tipo === 'r') {
+    var r = M.rotas[sel.id]; voos = r.voos;
+    tit = esc(mapaCidade(r.voos[0].de)) + ' → ' + esc(mapaCidade(r.voos[0].para));
+    sub = fmtPontos(r.voos[0].km) + ' km · ' + plural(voos.length, 'voo', 'voos') + ' nesta rota';
+  } else {
+    voos = M.m.trechos.filter(function(t){ return t.de === sel.id || t.para === sel.id; });
+    tit = esc(mapaCidade(sel.id)) + ' <span class="mapa-selo">' + esc(sel.id) + '</span>';
+    sub = plural(voos.length, 'voo', 'voos') + ' passando por aqui';
+  }
+  el.innerHTML = '<div class="mapa-det-tit">' + tit + '</div><div class="mapa-det-sub">' + sub + '</div>'
+    + voos.map(function(t){ return mapaVooHTML(t, vistos); }).join('');
+}
+function mapaIniciar() {
+  var svg = document.getElementById('mapa-svg'); if (!_mapa || !svg) return;
+  mapaDesenhar();
+  if ('IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function(es){
+      if (es.some(function(e){ return e.isIntersecting; })) { io.disconnect(); mapaAnimar(false); }
+    }, { threshold: 0.45 });
+    io.observe(svg);
+  } else mapaAnimar(false);
 }
 
 // ══════════════════════════════════════════
@@ -818,7 +1092,7 @@ function carregarPortal() {
 }
 
 function mostrarPortal(d) {
-  _dados = { clientes: d.clientes, viagens: d.viagens || [], reservas: d.reservas || [], resumo: d.resumo || null };
+  _dados = { clientes: d.clientes, viagens: d.viagens || [], reservas: d.reservas || [], resumo: d.resumo || null, mapa: d.mapa || null };
   var nome = toTitleCase(_dados.clientes[0].nome).split(' ')[0];
   document.getElementById('portal-nome').innerHTML = 'Olá, <span>' + esc(nome) + '</span>';
   document.getElementById('portal-email').textContent = _dados.clientes[0].email || '';
