@@ -115,6 +115,8 @@ svg.ic { width: 1em; height: 1em; flex: none; fill: none; stroke: currentColor; 
 .login-error { min-height: 20px; margin-top: 12px; font-size: 13.5px; color: #f0a8a0; }
 .login-footer { margin-top: 30px; font-size: 11.5px; letter-spacing: .14em; text-transform: uppercase; color: rgba(244,239,231,.38); }
 
+.faixa-equipe { background: var(--gold); color: #12151f; font-size: 12.5px; font-weight: 600; text-align: center; padding: 8px 16px; padding-top: max(8px, env(safe-area-inset-top)); }
+
 /* ── CAPA ──────────────────────────────────────────────────────────── */
 #portal-wrap { display: none; }
 .capa { background: var(--night); color: var(--on-night); padding-bottom: 34px; }
@@ -290,6 +292,7 @@ svg.ic { width: 1em; height: 1em; flex: none; fill: none; stroke: currentColor; 
 
 <!-- PORTAL -->
 <div id="portal-wrap">
+  <div class="faixa-equipe" id="faixa-equipe" style="display:none"></div>
   <header class="capa">
     <div class="coluna">
       <nav class="nav">
@@ -816,15 +819,7 @@ function carregarPortal() {
     .then(function(d){
       if (!d || !d.ok) throw new Error('Serviço temporariamente indisponível.');
       if (!d.clientes || !d.clientes.length) throw new Error('Não encontramos um cadastro com este e-mail.');
-      _dados = { clientes: d.clientes, viagens: d.viagens || [], reservas: d.reservas || [], resumo: d.resumo || null };
-      var nome = toTitleCase(_dados.clientes[0].nome).split(' ')[0];
-      document.getElementById('portal-nome').innerHTML = 'Olá, <span>' + esc(nome) + '</span>';
-      document.getElementById('portal-email').textContent = _dados.clientes[0].email || '';
-      document.getElementById('login-wrap').style.display = 'none';
-      var pw = document.getElementById('portal-wrap');
-      pw.style.display = 'block';
-      pw.classList.add('fade-in');
-      renderPortal();
+      mostrarPortal(d);
       return true;
     })
     .catch(function(e){
@@ -834,7 +829,55 @@ function carregarPortal() {
     });
 }
 
+function mostrarPortal(d) {
+  _dados = { clientes: d.clientes, viagens: d.viagens || [], reservas: d.reservas || [], resumo: d.resumo || null };
+  var nome = toTitleCase(_dados.clientes[0].nome).split(' ')[0];
+  document.getElementById('portal-nome').innerHTML = 'Olá, <span>' + esc(nome) + '</span>';
+  document.getElementById('portal-email').textContent = _dados.clientes[0].email || '';
+  document.getElementById('login-wrap').style.display = 'none';
+  var pw = document.getElementById('portal-wrap');
+  pw.style.display = 'block';
+  pw.classList.add('fade-in');
+  renderPortal();
+}
+
+// ══════════════════════════════════════════
+//  VISAO DA EQUIPE: portal.html#ver=<id do cliente>, aberto pelo painel.
+//  Usa a sessao do painel do concierge (cookie cdv_conc_sess, header X-CDV-Auth)
+//  e nao toca na sessao de cliente deste navegador. So leitura.
+// ══════════════════════════════════════════
+var _modoEquipe = false;
+function _idVisaoEquipe() {
+  var m = (location.hash || '').match(/^#ver=([^&]+)/);
+  return m ? decodeURIComponent(m[1]) : '';
+}
+function carregarVisaoEquipe(id) {
+  var m = document.cookie.match(/(?:^|; )cdv_conc_sess=([^;]*)/);
+  var tk = m ? decodeURIComponent(m[1]) : '';
+  var falha = function(msg){
+    _mostrarEtapa('email');
+    document.getElementById('login-error').textContent = msg;
+  };
+  if (!tk) { falha('Para ver o portal de um cliente, entre antes no painel do concierge e abra de novo pelo botão do cliente.'); return; }
+  fetch(PROXY + '/concierge/portal/cliente?id=' + encodeURIComponent(id), { cache: 'no-store', headers: { 'X-CDV-Auth': tk } })
+    .then(function(r){
+      if (r.status === 401) throw new Error('Sua sessão do painel expirou. Entre no painel do concierge e abra de novo.');
+      return r.json();
+    })
+    .then(function(d){
+      if (!d || !d.ok) throw new Error((d && d.erro) || 'Não foi possível abrir o portal deste cliente.');
+      if (!d.clientes || !d.clientes.length) throw new Error('Este cliente não tem e-mail no cadastro, então ainda não tem portal.');
+      _modoEquipe = true;
+      var f = document.getElementById('faixa-equipe');
+      f.textContent = 'Visão da equipe · é assim que ' + toTitleCase(d.clientes[0].nome) + ' vê o portal';
+      f.style.display = '';
+      mostrarPortal(d);
+    })
+    .catch(function(e){ falha(e.message || 'Erro de conexão. Tente novamente.'); });
+}
+
 function sair() {
+  if (_modoEquipe) { window.close(); location.href = './'; return; }
   _dados = null;
   _apagarTokenPortal();
   var pw = document.getElementById('portal-wrap');
@@ -846,7 +889,9 @@ function sair() {
   _mostrarEtapa('email');
 }
 
-if (_tokenPortal()) carregarPortal(); else document.getElementById('login-email').focus();
+if (_idVisaoEquipe()) carregarVisaoEquipe(_idVisaoEquipe());
+else if (_tokenPortal()) carregarPortal();
+else document.getElementById('login-email').focus();
 </script>
 </body>
 </html>
