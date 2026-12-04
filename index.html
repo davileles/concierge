@@ -12465,7 +12465,7 @@ function rgExternoRender(v) {
     h += '<div style="font-size:12px;color:var(--muted);line-height:1.6">Vinculado a <a href="' + escHtml(url) + '" target="_blank" style="color:var(--accent);font-weight:700">' + escHtml(ex.titulo || url) + '</a>'
       + ' · ' + ((v.roteiroDias || []).length) + ' dias'
       + (ex.importadoEm ? ' · importado em ' + escHtml(new Date(ex.importadoEm).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })) : '') + '</div>'
-      + '<div style="font-size:11px;color:var(--muted2);margin:4px 0 8px">Mudou o roteiro no gerador? Reimporte para o bom dia seguir a página. As cidades corrigidas abaixo são mantidas.</div>'
+      + '<div style="font-size:11px;color:var(--muted2);margin:4px 0 8px">O bom dia acompanha a página sozinho: a cada 30 min os dias são conferidos e atualizados aqui. As cidades corrigidas abaixo são mantidas. Reimportar só adianta a atualização.</div>'
       + '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-ghost btn-sm" onclick="rgExternoImportar(true)">🔄 Reimportar</button>'
       + '<button class="btn btn-ghost btn-sm" onclick="rgExternoDesvincular()">Desvincular</button></div>';
   } else {

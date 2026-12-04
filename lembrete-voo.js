@@ -1166,6 +1166,82 @@ function normalizarModelo(m) {
   return m;
 }
 
+// ── roteiro feito no gerador: a página é a fonte dos dias ────────────────────
+// A viagem guarda uma CÓPIA dos dias (roteiroDias). Antes ela só era refeita no
+// botão "Reimportar" do painel. Agora, a cada execução (30 min), toda viagem
+// vinculada (`roteiroExterno` + `slugRoteiro`) que ainda não terminou tem a
+// página relida; mudou (ou a cópia está vazia) → atualiza em memória, para o
+// bom dia desta mesma execução, e grava em viagens.json, para o painel mostrar
+// os dias novos. As cidades digitadas no painel (`cidadeManual`) são mantidas.
+// Falha de leitura ou de gravação nunca derruba o job: segue com o que tem.
+const ROTEIRO_SYNC_FOLGA_DIAS = 7;   // viagem terminada há mais que isso não é relida
+
+function jsonEstavel(x) {
+  return JSON.stringify(x, (k, v) => (v && typeof v === 'object' && !Array.isArray(v))
+    ? Object.keys(v).sort().reduce((o, c) => { o[c] = v[c]; return o; }, {}) : v);
+}
+// cidadeAuto é recalculada a cada leitura; não conta como mudança sozinha
+// quando há cidade manual (a cópia antiga guarda as duas, a nova só a manual).
+function diasParaComparar(dias) {
+  return jsonEstavel((dias || []).map(d => {
+    if (!d || !d.cidade) return d;
+    const { cidadeAuto, ...resto } = d;
+    return resto;
+  }));
+}
+
+async function sincronizarRoteirosExternos(viagens) {
+  const corte = isoDia(Date.now() - ROTEIRO_SYNC_FOLGA_DIAS * 86400000);
+  const alvo = viagens.filter(v => v && v.id && v.roteiroExterno && v.slugRoteiro
+    && !(v.fim && String(v.fim).slice(0, 10) < corte));
+  if (!alvo.length) return 0;
+  console.log(`\n[roteiros] conferindo ${alvo.length} roteiro(s) do gerador`);
+
+  const lidos = {};
+  for (const v of alvo) {
+    try {
+      const r = await BomDia.atualizarDiasExternos(v);
+      if (!r.dias.length) continue;
+      if (diasParaComparar(r.dias) === diasParaComparar(v.roteiroDias)) continue;
+      v.roteiroDias = r.dias;                       // vale já nesta execução
+      lidos[v.id] = { slug: v.slugRoteiro, data: r.data, titulo: r.titulo };
+      console.log(`  🔄 "${v.nome}": roteiro mudou na página (${r.dias.length} dias)`);
+    } catch (e) {
+      console.warn(`  ⚠️ "${v.nome}": não consegui reler o roteiro (${e.message}) — usando a cópia salva`);
+      logDebug({ bloco: 'roteiro_sync', viagem: v.nome, erro: 'releitura do roteiro: ' + e.message });
+    }
+  }
+  const ids = Object.keys(lidos);
+  if (!ids.length) return 0;
+
+  // Grava em cima do arquivo relido AGORA (o painel pode ter salvo no meio).
+  try {
+    const atual = await githubGet('viagens.json');
+    const lista = Array.isArray(atual.data) ? atual.data : (atual.data?.items || []);
+    const nomes = [];
+    for (const id of ids) {
+      const f = lista.find(x => x && x.id === id);
+      const l = lidos[id];
+      if (!f || !f.roteiroExterno || f.slugRoteiro !== l.slug) continue;   // desvinculado/trocado no meio
+      const dias = BomDia.diasDoRoteiroData(l.data, f).dias;
+      if (diasParaComparar(dias) === diasParaComparar(f.roteiroDias)) continue;
+      f.roteiroDias = dias;
+      f.roteiroExterno = { ...f.roteiroExterno, titulo: l.titulo || f.roteiroExterno.titulo, importadoEm: new Date().toISOString() };
+      nomes.push(f.nome || id);
+    }
+    if (nomes.length) {
+      await githubPut('viagens.json', atual.data, atual.sha, `concierge: roteiro do gerador sincronizado (${nomes.length})`);
+      console.log(`  💾 viagens.json atualizado: ${nomes.join(', ')}`);
+      logDebug({ bloco: 'roteiro_sync', viagens: nomes, tentativa: 'sucesso' });
+    }
+    return nomes.length;
+  } catch (e) {
+    console.warn(`  ⚠️ roteiro atualizado só em memória (gravação falhou: ${e.message}) — tenta de novo na próxima execução`);
+    logDebug({ bloco: 'roteiro_sync', erro: 'gravação: ' + e.message });
+    return 0;
+  }
+}
+
 // ── bom dia diário do roteiro ────────────────────────────────────────────────
 // Para cada viagem com `bomDia: true` (liga/desliga no Gerar Roteiro) e dias
 // em `roteiroDias`, manda ao grupo do cliente, entre 08:00 e 11:59 no fuso da
@@ -1191,26 +1267,10 @@ async function enviarBomDia(viagens, clientes, grupoPorCliente, resultados) {
   let enviados = 0;
 
   for (const salva of ativas) {
-    let viagem = salva;
-    let dias = salva.roteiroDias;
-    // Roteiro feito no gerador: a viagem guarda uma cópia dos dias tirada no
-    // "Vincular"/"Reimportar". Se a página foi editada depois, essa cópia está
-    // velha — então relê a página publicada quando houver bom dia na janela.
-    // Só em memória (não regrava viagens.json); falhou a leitura → usa a cópia.
-    const temDiaPerto = dias.some(d => d && d.data && d.data >= ontem && d.data <= amanha);
-    if (salva.roteiroExterno && salva.slugRoteiro && temDiaPerto) {
-      try {
-        const r = await BomDia.atualizarDiasExternos(salva);
-        if (r.dias.length) {
-          dias = r.dias;
-          viagem = { ...salva, roteiroDias: dias };
-          console.log(`  🔄 "${salva.nome}": roteiro relido da página (${dias.length} dias)`);
-        }
-      } catch (e) {
-        console.warn(`  ⚠️ "${salva.nome}": não consegui reler o roteiro (${e.message}) — usando a cópia salva`);
-        logDebug({ bloco: 'bom_dia', viagem: salva.nome, erro: 'releitura do roteiro: ' + e.message });
-      }
-    }
+    // Roteiro feito no gerador: os dias já vêm atualizados da página por
+    // sincronizarRoteirosExternos(), que roda no começo de cada execução.
+    const viagem = salva;
+    const dias = salva.roteiroDias;
     for (let i = 0; i < dias.length; i++) {
       const d = dias[i];
       if (!d || !d.data || d.data < ontem || d.data > amanha) continue;
@@ -1288,6 +1348,10 @@ async function main() {
   const viagens  = Array.isArray(viagensResp.data)
     ? viagensResp.data
     : (viagensResp.data?.items || []);
+  // Roteiros do gerador: relê as páginas e atualiza os dias das viagens vinculadas.
+  try { await sincronizarRoteirosExternos(viagens); }
+  catch (e) { console.error('⚠️ [roteiros] sincronização falhou:', e.message); logDebug({ bloco: 'roteiro_sync', erro: e.message }); }
+
   // Grupo interno de alertas — mesma fonte usada pelo proxy (cfg.grupoAlertas).
   const grupoAlertas = (cfgResp.data && cfgResp.data.grupoAlertas) || '';
   // Premissas de valor dos pontos (Configuração → Valor dos Pontos) para {{economia}}

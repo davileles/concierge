@@ -467,7 +467,12 @@
     return f(RAW_ROTEIROS + slug + '/index.html?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
       if (!r.ok) throw new Error('roteiro ' + slug + ' → HTTP ' + r.status);
       return r.text();
-    }).then(function (html) { return diasDoRoteiroData(extrairRoteiroData(html), viagem); });
+    }).then(function (html) {
+      var data = extrairRoteiroData(html);
+      var res = diasDoRoteiroData(data, viagem);
+      res.data = data;   // quem grava refaz os dias em cima da viagem recém-lida
+      return res;
+    });
   }
 
   return {

@@ -82,6 +82,7 @@
         "async function carregarClientes",
         "async function carregarLedger",
         "async function enviarBomDia",
+        "async function sincronizarRoteirosExternos",
         "async function enviarWhatsApp",
         "async function githubGet",
         "async function githubPut",
