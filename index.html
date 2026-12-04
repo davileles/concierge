@@ -2731,6 +2731,38 @@ header.topo{position:sticky;top:0;z-index:150;height:var(--topo-h);display:flex;
 //  essas rotas — nenhuma chamada precisa lembrar de mandar. 401 com sessao
 //  ativa = token expirado ou revogado: limpa o cookie e volta ao login.
 // ══════════════════════════════════════════
+// ══════════════════════════════════════════
+//  O QUE ESTA ABA JA VIU (reservas, viagens e etapas com reserva)
+//  O painel grava a lista inteira. Para o proxy nao apagar o que outra aba
+//  salvou (reserva perdida em 01/12/2026), cada gravacao manda `removidos` =
+//  o que esta aba ja tinha visto e nao esta mais na lista. O que a aba nunca
+//  viu o proxy mantem (painel-cdv/concierge-mescla.js).
+// ══════════════════════════════════════════
+window.__concVistos = (function(){
+  var v = { reservas: {}, viagens: {}, etapas: {} };
+  function chavesEtapas(lista){
+    var o = {};
+    (lista || []).forEach(function(t){ if (!t || !t.id) return; (t.atividades || []).forEach(function(a){ if (a && a.reservaId) o[t.id + '|' + a.reservaId] = 1; }); });
+    return o;
+  }
+  function ids(lista){ var o = {}; (lista || []).forEach(function(x){ if (x && x.id) o[x.id] = 1; }); return o; }
+  function faltam(vistos, atuais){ return Object.keys(vistos).filter(function(k){ return !atuais[k]; }); }
+  return {
+    notar: function(tipo, lista){
+      Object.assign(v[tipo], ids(lista));
+      if (tipo === 'viagens') Object.assign(v.etapas, chavesEtapas(lista));
+    },
+    removidos: function(tipo, lista){ return faltam(v[tipo], ids(lista)); },
+    etapasRemovidas: function(lista){ return faltam(v.etapas, chavesEtapas(lista)); },
+    // Depois de gravar: a lista atual passa a ser o que a aba conhece.
+    gravou: function(tipo, lista, removidos, etapasRemovidas){
+      (removidos || []).forEach(function(k){ delete v[tipo][k]; });
+      (etapasRemovidas || []).forEach(function(k){ delete v.etapas[k]; });
+      this.notar(tipo, lista);
+    }
+  };
+})();
+
 (function(){
   var _fetchOrig = window.fetch.bind(window);
   var BASE = 'https://cdv-proxy-production.up.railway.app/concierge/';
@@ -2752,7 +2784,13 @@ header.topo{position:sticky;top:0;z-index:150;height:var(--topo-h);display:flex;
     var h = new Headers(opts.headers || (typeof input !== 'string' && input.headers) || {});
     if (tk) h.set('X-CDV-Auth', tk);
     opts.headers = h;
+    var metodo = String(opts.method || (typeof input !== 'string' && input.method) || 'GET').toUpperCase();
+    var rota = url.indexOf(BASE) === 0 ? url.slice(BASE.length).split('?')[0] : '';
     return _fetchOrig(input, opts).then(function(r){
+      // Guarda o que esta aba ja viu no servidor (ver "O QUE ESTA ABA JA VIU").
+      if (metodo === 'GET' && r.ok && (rota === 'reservas' || rota === 'viagens')) {
+        try { r.clone().json().then(function(d){ var l = Array.isArray(d) ? d : (d && d.data); if (Array.isArray(l)) window.__concVistos.notar(rota, l); }).catch(function(){}); } catch(e) {}
+      }
       if (r.status === 401 && tk && !_expirando) {
         _expirando = true;
         document.cookie = 'cdv_conc_sess=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/';
@@ -3085,13 +3123,15 @@ function loadReservas() {
 }
 
 function saveReservas() {
+  var enviadas = reservas.slice();
+  var removidos = window.__concVistos.removidos('reservas', enviadas);
   return fetch('https://cdv-proxy-production.up.railway.app/concierge/reservas', {
     method:'POST',
     headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({data:reservas})
+    body:JSON.stringify({data:reservas, removidos:removidos})
   })
   .then(function(r){ return r.json(); })
-  .then(function(d){ if(!d.ok) throw new Error(d.erro||'Erro desconhecido'); return true; });
+  .then(function(d){ if(!d.ok) throw new Error(d.erro||'Erro desconhecido'); window.__concVistos.gravou('reservas', enviadas, removidos); return true; });
 }
 
 // Fallback: nova tentativa via proxy (nunca acessa a API do GitHub direto —
@@ -9773,8 +9813,11 @@ function loadViagens() {
 
 function saveViagens() {
 
-  return fetch('https://cdv-proxy-production.up.railway.app/concierge/viagens', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({data:viagens})})
-    .then(function(r){ if (!r.ok) throw new Error('HTTP '+r.status); return r; })
+  var enviadas = JSON.parse(JSON.stringify(viagens));
+  var removidos = window.__concVistos.removidos('viagens', enviadas);
+  var etapasRemovidas = window.__concVistos.etapasRemovidas(enviadas);
+  return fetch('https://cdv-proxy-production.up.railway.app/concierge/viagens', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({data:viagens, removidos:removidos, etapasRemovidas:etapasRemovidas})})
+    .then(function(r){ if (!r.ok) throw new Error('HTTP '+r.status); window.__concVistos.gravou('viagens', enviadas, removidos, etapasRemovidas); return r; })
     .catch(function(e){ console.error('[saveViagens]', e); throw e; });
 }
 
