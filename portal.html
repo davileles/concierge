@@ -848,8 +848,8 @@ function mostrarPortal(d) {
 // ══════════════════════════════════════════
 var _modoEquipe = false;
 function _idVisaoEquipe() {
-  var m = (location.hash || '').match(/^#ver=([^&]+)/);
-  return m ? decodeURIComponent(m[1]) : '';
+  var m = (location.hash || '').match(/^#ver=([^&]*)/);
+  return m ? (decodeURIComponent(m[1]) || '?') : '';
 }
 function carregarVisaoEquipe(id) {
   var m = document.cookie.match(/(?:^|; )cdv_conc_sess=([^;]*)/);

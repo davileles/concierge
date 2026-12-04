@@ -6541,7 +6541,7 @@ function renderClientes() {
       var idEsc = String(c.id || '').split("'").join("\\'");
       var detalhe = editando ? _formEditarCliente(c) : '<div style="display:flex;justify-content:flex-end;margin-bottom:10px">'
         +   '<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();editarCliente(\'' + idEsc + '\')">✏️ Editar dados</button>'
-        +   (c.email ? '<a class="btn btn-ghost btn-sm" style="text-decoration:none;margin-left:8px" target="_blank" rel="noopener" href="portal.html#ver=' + encodeURIComponent(String(c.id || '')) + '" onclick="event.stopPropagation()" title="Abre o portal como este cliente vê (só leitura)">Ver portal do cliente</a>' : '')
+        +   (c.email ? '<a class="btn btn-ghost btn-sm" style="text-decoration:none;margin-left:8px" target="_blank" rel="noopener" href="portal.html?v=' + Date.now() + '#ver=' + encodeURIComponent(String(c.id || '')) + '" onclick="event.stopPropagation()" title="Abre o portal como este cliente vê (só leitura)">Ver portal do cliente</a>' : '')
         + '</div>'
         + '<div class="cli-grid">'
         + cliFieldCopy('CPF', c.cpf) + cliField('Data de Nascimento', fmtDate(c.nasc))
