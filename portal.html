@@ -216,9 +216,9 @@ svg.ic { width: 1em; height: 1em; flex: none; fill: none; stroke: currentColor; 
 .res-col.larga { grid-column: 1 / -1; }
 .res-col label { display: block; font-size: 10.5px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
 .res-col span { font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
-.codigo { display: inline-flex; align-items: center; gap: 8px; }
+.codigo { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; }
 .codigo b { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 14px; letter-spacing: .06em; font-weight: 600; }
-.copiar { border: 1px solid var(--line); background: transparent; color: var(--ink2); border-radius: 8px; padding: 3px 8px; font-size: 11.5px; font-weight: 600; }
+.copiar { white-space: nowrap; overflow-wrap: normal; word-break: keep-all; flex: none; border: 1px solid var(--line); background: transparent; color: var(--ink2); border-radius: 8px; padding: 3px 8px; font-size: 11.5px; font-weight: 600; }
 .copiar.ok { color: var(--ok); border-color: var(--ok); }
 .reserva-rodape { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--line); }
 .pagto label, .eco label { display: block; font-size: 10.5px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
@@ -627,11 +627,10 @@ function quandoViagem(v, hoje) {
 
 function viagemHTML(v, vi, porId, hoje, aberta) {
   var ativs = sortAtivs(v.atividades || []);
-  var vistos = {}, reservas = [], semReserva = [];
+  var vistos = {}, reservas = [];
   ativs.forEach(function(a){
     var r = a.reservaId ? porId[a.reservaId] : null;
-    if (r) { if (!vistos[r.id]) { vistos[r.id] = 1; reservas.push(r); } }
-    else semReserva.push(a);
+    if (r && !vistos[r.id]) { vistos[r.id] = 1; reservas.push(r); }
   });
   var q = quandoViagem(v, hoje);
   var datas = v.inicio && v.fim ? fmtDataCurta(v.inicio) + ' a ' + fmtDataCurta(v.fim) : (v.inicio ? 'A partir de ' + fmtDataCurta(v.inicio) : '');
@@ -646,17 +645,6 @@ function viagemHTML(v, vi, porId, hoje, aberta) {
       + '<span class="roteiro-btn-t"><b>Roteiro da viagem</b><span>Dia a dia, mapas e documentos</span></span><span class="seta">' + ic('seta') + '</span></a>';
   }
   corpo += reservas.map(reservaHTML).join('');
-  if (semReserva.length) {
-    corpo += '<div class="pend-titulo">' + (reservas.length ? 'Outras etapas da viagem' : 'Etapas da viagem') + '</div>'
-      + semReserva.map(function(a){
-          var st = a.status === 'em_andamento' ? 'andamento' : (a.status || 'pendente');
-          if (['pendente','andamento','concluida'].indexOf(st) === -1) st = 'pendente';
-          return '<div class="ativ-row"><div class="ativ-body"><div class="ativ-nome">' + esc(a.titulo || a.nome) + '</div>'
-            + (a.titulo && a.nome ? '<div class="ativ-desc">' + esc(a.nome) + '</div>' : '')
-            + (a.descricao ? '<div class="ativ-desc">' + esc(a.descricao) + '</div>' : '') + '</div>'
-            + '<span class="badge badge-' + st + '">' + statusLabel(st) + '</span></div>';
-        }).join('');
-  }
   if (!corpo) corpo = '<div class="ativ-desc" style="padding:4px 2px 2px">Ainda não há reservas nesta viagem.</div>';
 
   return '<article class="cartao viagem-card fade-in" style="animation-delay:' + (vi * 60) + 'ms">'
