@@ -899,7 +899,7 @@ header.topo{position:sticky;top:0;z-index:150;height:var(--topo-h);display:flex;
     <div class="g2">
       <div class="field">
         <label>Associar a uma Viagem <span class="tag">opcional</span></label>
-        <select id="f-viagem-assoc" onchange="onViagemAssocChange()">
+        <select id="f-viagem-assoc" onchange="window._viagemAssocTocada=true;onViagemAssocChange()">
           <option value="">Não associar a nenhuma viagem</option>
         </select>
       </div>
@@ -4290,6 +4290,7 @@ function limparForm() {
   setCias('ida', ''); setCias('volta', '');
   window._reservaEditandoId = null;
   window._reservaEditandoOriginal = null;
+  window._viagemAssocTocada = false;
   var _anxRot = document.getElementById('f-anexos-roteiro'); if (_anxRot) _anxRot.checked = true;
   var btnCancelar = document.getElementById('btn-cancelar-edicao');
   if (btnCancelar) btnCancelar.style.display = 'none';
@@ -5598,6 +5599,40 @@ function coletarReservaDoForm(id) {
   return res;
 }
 
+// Título da etapa da viagem a partir da reserva (mesma regra do bloco "criar nova" de salvarReserva)
+function tituloEtapaDaReserva(r) {
+  if (!r) return '';
+  if (r.tipo === 'pacote') return tituloPacote(r);
+  if (r.tipo === 'voo') {
+    var ori = r.origem || '?', dst = r.destino || '?';
+    var dIda = r.dataIda ? ' · ' + fmtDate(r.dataIda) : '';
+    if (r.dataVolta) return ori + ' ⇄ ' + dst + dIda + ' a ' + fmtDate(r.dataVolta);
+    return ori + ' → ' + dst + dIda;
+  }
+  if (r.tipo === 'hotel') {
+    var nome = r.hotelNome || r.destino || 'Hotel';
+    var ci = r.checkin ? fmtDate(r.checkin) : null;
+    var co = r.checkout ? fmtDate(r.checkout) : null;
+    if (ci && co) return nome + ' · ' + ci + ' a ' + co;
+    return nome;
+  }
+  if (r.tipo === 'carro') {
+    if (r.subtipo === 'locacao') return 'Locação de Carro · ' + fmtDate(r.retData) + (r.devData ? ' a ' + fmtDate(r.devData) : '');
+    var ic2 = {transfer:'🚐',trem:'🚆',onibus:'🚌',ferry:'⛴️'}[r.subtipo]||'🚐';
+    var dt = r.retData ? ' · ' + fmtDate(r.retData) : '';
+    if (r.voltaData) dt += ' a ' + fmtDate(r.voltaData);
+    return ic2 + ' ' + abreviarLocal(r.retLocal) + (r.voltaData ? ' ⇄ ' : ' → ') + abreviarLocal(r.devLocal) + dt;
+  }
+  if (r.tipo === 'seguro') {
+    var seg = r.seguradora || 'Seguro Viagem';
+    var vi = r.seguroInicio ? fmtDate(r.seguroInicio) : null;
+    var vf = r.seguroFim ? fmtDate(r.seguroFim) : null;
+    if (vi && vf) return seg + ' · ' + vi + ' a ' + vf;
+    return seg;
+  }
+  return r.passeioNome || r.locadora || '';
+}
+
 function salvarReserva(cb) {
   // cb(ok) — opcional. Usado pelo botao "Salvar e Enviar" da secao de mensagem
   // embutida no formulario, que so dispara o WhatsApp apos a reserva ser salva.
@@ -5683,8 +5718,24 @@ function salvarReserva(cb) {
     if (!getVal('f-' + _pfxPD + '-valor')  && !getVal('f-' + _pfxPD + '-valor-milhas')) { showToast('⚠️ Informe a quantidade de pontos usados', 'err'); _cb(false); return; }
     if (!getVal('f-' + _pfxPD + '-valor-parte-dinheiro')) { showToast('⚠️ Informe a parte paga em dinheiro', 'err'); _cb(false); return; }
   }
-  var id = 'RES-' + Date.now();
-  var res = coletarReservaDoForm(id);
+  // Editar mantém o id (07/12/2026): antes toda edição virava uma reserva nova (RES-<agora>),
+  // soltava a etapa da viagem e perdia anexos, data de cadastro, lembretes já enviados e fila de check-in.
+  var _editId = window._reservaEditandoId || null;
+  var _editOrig = window._reservaEditandoOriginal || null;
+  var _ehEdicao = !!(_editId && _editOrig && _editOrig.id === _editId);
+  var id = _ehEdicao ? _editId : ('RES-' + Date.now());
+  var res = coletarReservaDoForm(id); // lê window._reservaEditandoOriginal (pdf): coletar antes de zerar
+  if (_ehEdicao) {
+    res.cadastro = _editOrig.cadastro || res.cadastro;
+    var _anxAntigos = Array.isArray(_editOrig.arquivosAnexos) ? _editOrig.arquivosAnexos : (_editOrig.arquivoAnexo ? [_editOrig.arquivoAnexo] : []);
+    var _anxTodos = _anxAntigos.concat(res.arquivosAnexos || []);
+    if (_anxTodos.length) { res.arquivosAnexos = _anxTodos; res.arquivoAnexo = _anxTodos[0]; }
+    var _temArq = !!(_editOrig.temArquivo || res.temArquivo);
+    if (_temArq || ('temArquivo' in res)) res.temArquivo = _temArq;
+    Object.keys(_editOrig).forEach(function(k){
+      if (k.indexOf('enviado_') === 0 && !(k in res)) res[k] = _editOrig[k];
+    });
+  }
 
   window._reservaEditandoId = null;
   window._reservaEditandoOriginal = null;
@@ -5713,6 +5764,28 @@ function salvarReserva(cb) {
   // Vincular à viagem selecionada (se houver)
   var viagemId = getVal('f-viagem-assoc');
   var ativIdxSel = getVal('f-atividade-assoc'); // índice da atividade existente ou '' para criar nova
+  // Edição: a etapa já ligada a esta reserva é reaproveitada; só sai se o usuário escolher outra
+  var _vinculos = [];       // {v, a} com a.reservaId === res.id
+  var _reusarVinc = null;   // etapa desta mesma viagem a reaproveitar em vez de criar outra
+  var _manterVinc = false;  // seletor vazio sem o usuário mexer: mantém os vínculos
+  var _etapaFinal = null;   // etapa que ficou ligada à reserva neste salvamento
+  if (_ehEdicao) {
+    (viagens || []).forEach(function(vv){
+      (vv.atividades || []).forEach(function(aa){ if (aa && aa.reservaId === res.id) _vinculos.push({ v: vv, a: aa }); });
+    });
+    if (!viagemId) _manterVinc = window._viagemAssocTocada !== true;
+    else if (ativIdxSel === '') _reusarVinc = _vinculos.filter(function(p){ return p.v.id === viagemId; })[0] || null;
+  }
+  // Desvincula as etapas de _vinculos (menos `exceto`): etapa automática (sem id/demPrazo) sai da viagem;
+  // etapa de demanda ou criada à mão fica, só sem a reserva.
+  function _desvincularEtapas(exceto) {
+    _vinculos.forEach(function(p){
+      if (p.a === exceto) return;
+      if (p.a.id || p.a.demPrazo) { p.a.reservaId = null; return; }
+      var ix = (p.v.atividades || []).indexOf(p.a);
+      if (ix !== -1) p.v.atividades.splice(ix, 1);
+    });
+  }
   if (viagemId) {
     var v = viagens.find(function(x){ return x.id === viagemId; });
     if (v) {
@@ -5725,6 +5798,7 @@ function salvarReserva(cb) {
         if (realIdx !== -1) {
           v.atividades[realIdx].reservaId = res.id;
           v.atividades[realIdx].status = 'concluida';
+          _etapaFinal = v.atividades[realIdx];
           concluirDemandaDaAtividade(v.id, v.atividades[realIdx], res.id);
           // Sobrescrever título com dados da reserva (igual ao fluxo pela tela de viagem)
           var tituloGerado = (function(r) {
@@ -5753,6 +5827,12 @@ function salvarReserva(cb) {
           })(res);
           if (tituloGerado) v.atividades[realIdx].titulo = tituloGerado;
         }
+      } else if (_reusarVinc) {
+        // Edição: esta viagem já tem a etapa da reserva — reaproveita em vez de duplicar
+        var _titReuso = tituloEtapaDaReserva(res);
+        if (_titReuso) _reusarVinc.a.titulo = _titReuso;
+        _reusarVinc.a.status = 'concluida';
+        _etapaFinal = _reusarVinc.a;
       } else {
         // Criar NOVA atividade na viagem
         var internacionais = ['MAD','LIS','CDG','JFK','MIA','FCO','LHR','FRA','AMS','GRU','EZE','SCL','BOG','LIM','MEX','CUN','CUR','ORD','LAX','YYZ'];
@@ -5840,13 +5920,23 @@ function salvarReserva(cb) {
           status: 'concluida',
           reservaId: res.id
         });
+        _etapaFinal = v.atividades[v.atividades.length - 1];
         v.atividades = sortAtividades(v.atividades);
       }
+      if (_ehEdicao && _etapaFinal) _desvincularEtapas(_etapaFinal);
       saveViagens();
     }
+  } else if (_ehEdicao && _vinculos.length) {
+    if (_manterVinc) {
+      var _titManter = tituloEtapaDaReserva(res);
+      if (_titManter) _vinculos.forEach(function(p){ p.a.titulo = _titManter; });
+    } else {
+      _desvincularEtapas(null); // usuário escolheu "Não associar a nenhuma viagem"
+    }
+    saveViagens();
   }
 
-  var _comViagem = !!viagemId;
+  var _comViagem = !!viagemId || (_manterVinc && _vinculos.length > 0);
   var _resId = res.id;
   // Capturar base64 + meta ANTES de limpar (limparForm zera ativoArquivos)
   var _uploads = ativoArquivos
@@ -5904,6 +5994,7 @@ function salvarReserva(cb) {
     })
     .catch(function(e){
       reservas.shift();
+      if (_ehEdicao) reservas.push(_editOrig); // gravação falhou: a original não some da tela
       if (_btnSalvar) { _btnSalvar.disabled = false; _btnSalvar.style.opacity = ''; }
       _cb(false);
       showToast('❌ Erro ao salvar reserva: ' + e.message, 'err');
@@ -6338,6 +6429,7 @@ function verArquivoAnexo(id) {
 // Preenche o formulario da aba "Nova Reserva" com os dados de uma reserva.
 // modo: 'editar' (padrao) ou 'duplicar'
 function preencherFormReserva(r, modo) {
+  window._viagemAssocTocada = false;
   var id = r.id;
   var _dup = (modo === 'duplicar');
   window._editandoReserva = true;
