@@ -9984,8 +9984,91 @@ function loadViagens() {
   if (!viagens) viagens = [];
 }
 
+// Dados de cartão não ficam guardados depois que a demanda/atividade é concluída:
+// ao gravar, a linha do número vira "(dados do cartão removidos)" e as linhas de
+// validade e código de segurança somem. Só age quando há validade ou código por perto
+// (evita apagar localizador/confirmação comprida que passe no Luhn por acaso).
+var CARTAO_REMOVIDO_TXT = '(dados do cartão removidos)';
+function _luhnOk(dig) {
+  if (typeof dig !== 'string' || !/^\d+$/.test(dig)) return false;
+  var soma = 0, dobra = false;
+  for (var i = dig.length - 1; i >= 0; i--) {
+    var d = dig.charCodeAt(i) - 48;
+    if (dobra) { d = d * 2; if (d > 9) d -= 9; }
+    soma += d;
+    dobra = !dobra;
+  }
+  return soma % 10 === 0;
+}
+function removerDadosCartao(texto) {
+  if (typeof texto !== 'string' || texto === '') return texto;
+  if (!/\d{4}/.test(texto)) return texto;
+  var linhas = texto.split('\n');
+  var remover = {};
+  var mudou = false;
+  var reRotulo = /^(vencimento|validade|venc|cvv|cvc|cdv|c[oó]d(igo)?( de seguran[cç]a)?)\s*:?\s*/i;
+  for (var i = 0; i < linhas.length; i++) {
+    if (remover[i]) continue;
+    var reNum = /(?:^|[^\d])((?:\d[ .-]?){14,15}\d)(?!\d)/g;
+    var m, temCartao = false;
+    while ((m = reNum.exec(linhas[i])) !== null) {
+      if (_luhnOk(m[1].replace(/\D/g, ''))) { temCartao = true; break; }
+      if (m.index === reNum.lastIndex) reNum.lastIndex++;
+    }
+    if (!temCartao) continue;
+    var achouVal = false, achouCod = false, marcadas = [], naoVazias = 0;
+    for (var j = i + 1; j < linhas.length && naoVazias < 3; j++) {
+      if (linhas[j].trim() === '') break;
+      naoVazias++;
+      var nucleo = linhas[j].trim();
+      if (nucleo.indexOf('- ') === 0) nucleo = nucleo.slice(2);
+      nucleo = nucleo.replace(reRotulo, '').trim();
+      if (!achouVal && (/^\d{2}\/\d{2}$/.test(nucleo) || /^\d{2}\/\d{4}$/.test(nucleo) || /^\d{4}$/.test(nucleo))) {
+        achouVal = true; marcadas.push(j);
+      } else if (!achouCod && /^\d{3,4}$/.test(nucleo)) {
+        achouCod = true; marcadas.push(j);
+      }
+    }
+    if (achouVal || achouCod) {
+      linhas[i] = CARTAO_REMOVIDO_TXT;
+      for (var k = 0; k < marcadas.length; k++) remover[marcadas[k]] = true;
+      mudou = true;
+    }
+  }
+  if (!mudou) return texto;
+  var saida = [];
+  for (var t = 0; t < linhas.length; t++) { if (!remover[t]) saida.push(linhas[t]); }
+  return saida.join('\n');
+}
+function limparCartoesConcluidos() {
+  var n = 0;
+  try {
+    if (Array.isArray(viagens)) {
+      viagens.forEach(function(v) {
+        if (!v || !Array.isArray(v.atividades)) return;
+        v.atividades.forEach(function(a) {
+          if (!a || a.status !== 'concluida' || typeof a.descricao !== 'string') return;
+          var novo = removerDadosCartao(a.descricao);
+          if (novo !== a.descricao) { a.descricao = novo; n++; }
+        });
+      });
+    }
+    if (typeof demandas !== 'undefined' && Array.isArray(demandas)) {
+      demandas.forEach(function(d) {
+        if (!d || d.status !== 'concluida' || typeof d.descricao !== 'string') return;
+        var novo = removerDadosCartao(d.descricao);
+        if (novo !== d.descricao) { d.descricao = novo; n++; }
+      });
+    }
+  } catch (e) {
+    console.error('[limparCartoesConcluidos]', e);
+  }
+  return n;
+}
+
 function saveViagens() {
 
+  limparCartoesConcluidos();
   var enviadas = JSON.parse(JSON.stringify(viagens));
   var removidos = window.__concVistos.removidos('viagens', enviadas);
   var etapasRemovidas = window.__concVistos.etapasRemovidas(enviadas);
@@ -13641,6 +13724,7 @@ function saveDemandas() {
 
 // Persiste no servidor apenas as demandas sem viagem vinculada
 function salvarDemandasAvulsas() {
+  limparCartoesConcluidos();
   var avulsas = demandas.filter(function(d){ return !d.viagemId; });
   return fetch('https://cdv-proxy-production.up.railway.app/concierge/demandas', {
     method: 'POST',
