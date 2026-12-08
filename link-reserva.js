@@ -17,8 +17,8 @@
  * gravado na reserva ou tirado do nome do anexo do comprovante. LATAM sem
  * número de compra ou sem sobrenome abre a página geral "Minhas viagens"
  * (`generico`; a pessoa digita localizador e sobrenome) e `montar` devolve
- * `generico: true`. A Air France não tem link direto: entra só com o link
- * geral (`generico`), onde a pessoa digita código da reserva e sobrenome.
+ * `generico: true`. Air France e GOL não têm link direto: entram só com o
+ * link geral (`generico`), onde a pessoa digita os dados da reserva.
  */
 (function (raiz, fabrica) {
   var api = fabrica();
@@ -122,6 +122,16 @@
         return 'https://www.voeazul.com.br/br/pt/home/minhas-viagens?pnr=' +
           encodeURIComponent(ctx.pnr) + '&origin=' + encodeURIComponent(origem);
       }
+    },
+    {
+      // GOL: sem link direto (informado pelo Davi em 08/12/2026). A pessoa digita os
+      // dados em /minhas-viagens/encontrar-viagem e a reserva abre em
+      // /minhas-viagens/detalhes-da-viagem, sem identificador no endereço (fica na
+      // sessão do navegador). Abre sempre a página geral (generico).
+      id: 'gol', nome: 'GOL',
+      generico: 'https://b2c.voegol.com.br/minhas-viagens/encontrar-viagem',
+      eh: function (cia, nvoo) { return /\bgol\b/i.test(cia) || /^G3\s*-?\s*\d/i.test(nvoo); },
+      url: function () { return ''; }
     },
     {
       // A LATAM recusa o localizador (INVALID_ORDER): abre pelo número de compra.

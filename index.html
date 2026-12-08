@@ -6351,7 +6351,7 @@ function renderReservas() {
         + '<td class="dem-td-acoes" onclick="event.stopPropagation()">'
         +   (r.msgPendente ? '<button class="dem-acao" title="Mensagem não enviada — clique para reenviar" style="color:#f59e0b" data-vid="'+r.id+'" onclick="reenviarMsgPendente(this.dataset.vid)">↻</button>' : '')
         +   ((r.temArquivo || (r.arquivoAnexo && r.arquivoAnexo.nome)) ? '<button class="dem-acao" title="Ver bilhete" data-vid="'+r.id+'" onclick="verArquivoAnexo(this.dataset.vid)">📎</button>' : '')
-        +   (_lk ? '<a class="dem-acao" href="' + escHtml(_lk.url) + '" target="_blank" rel="noopener" title="' + escHtml(_lk.generico ? 'Abrir Minhas viagens da ' + _lk.nome + (_lk.cia === 'latam' ? ' (falta o nº de compra para abrir direto na reserva)' : ' (digite o localizador e o sobrenome)') : 'Acessar reserva no site da ' + _lk.nome) + '" style="text-decoration:none;color:inherit">↗</a>' : '')
+        +   (_lk ? '<a class="dem-acao" href="' + escHtml(_lk.url) + '" target="_blank" rel="noopener" title="' + escHtml(_lk.generico ? 'Abrir Minhas viagens da ' + _lk.nome + (_lk.cia === 'latam' ? ' (falta o nº de compra para abrir direto na reserva)' : ' (digite os dados da reserva no site)') : 'Acessar reserva no site da ' + _lk.nome) + '" style="text-decoration:none;color:inherit">↗</a>' : '')
         +   '<button class="dem-acao" title="PDF da reserva" data-vid="'+r.id+'" onclick="abrirPdfReserva(this.dataset.vid)">🧾</button>'
         +   '<button class="dem-acao" title="Editar" data-vid="'+r.id+'" onclick="editarReserva(this.dataset.vid)">✏️</button>'
         +   '<button class="dem-acao" title="Duplicar" data-vid="'+r.id+'" onclick="duplicarReserva(this.dataset.vid)">📄</button>'
