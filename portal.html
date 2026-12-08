@@ -383,7 +383,7 @@ svg.ic { width: 1em; height: 1em; flex: none; fill: none; stroke: currentColor; 
 </div>
 
 <script src="mapa-mundo.js?v=1"></script>
-<script src="link-reserva.js?v=5"></script>
+<script src="link-reserva.js?v=6"></script>
 <script>
 var PROXY = 'https://cdv-proxy-production.up.railway.app';
 var _dados = null;
@@ -612,7 +612,7 @@ function reservaHTML(r) {
   // "Acessar reserva" no site da companhia (link-reserva.js; só cias mapeadas)
   var _nomeCli = (typeof _dados !== 'undefined' && _dados && _dados.clientes && _dados.clientes[0] && _dados.clientes[0].nome) || '';
   var lk = window.LinkReserva ? LinkReserva.montar(r, { nomeCliente: _nomeCli }) : null;
-  var btnRes = lk ? '<a class="btn-reserva" href="' + esc(lk.url) + '" target="_blank" rel="noopener">' + ic('abrir') + (lk.generico ? 'Minhas viagens na ' : 'Acessar reserva na ') + esc(lk.nome) + '</a>' : '';
+  var btnRes = lk ? '<a class="btn-reserva" href="' + esc(lk.url) + '" target="_blank" rel="noopener">' + ic('abrir') + 'Acessar reserva na ' + esc(lk.nome) + '</a>' : '';
   var rodape = '';
   if (r.pagamento || temEco) {
     rodape = '<div class="reserva-rodape">'
