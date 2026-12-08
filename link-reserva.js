@@ -14,7 +14,10 @@
  * (o botão não aparece). Cada companhia decide o que exige: Azul e Air Europa
  * abrem pelo localizador (PNR); a LATAM não aceita o localizador e abre pelo
  * número de compra (`numCompra`, LA + 7 dígitos + 4 letras, ex. LA9577005HNJA),
- * gravado na reserva ou tirado do nome do anexo do comprovante.
+ * gravado na reserva ou tirado do nome do anexo do comprovante. LATAM sem
+ * número de compra ou sem sobrenome abre a página geral "Minhas viagens"
+ * (`generico`; a pessoa digita localizador e sobrenome) e `montar` devolve
+ * `generico: true`.
  */
 (function (raiz, fabrica) {
   var api = fabrica();
@@ -110,8 +113,11 @@
       }
     },
     {
-      // A LATAM recusa o localizador (INVALID_ORDER): abre pelo número de compra
+      // A LATAM recusa o localizador (INVALID_ORDER): abre pelo número de compra.
+      // Sem número de compra ou sem sobrenome: abre "Minhas viagens" (generico),
+      // onde a pessoa digita localizador e sobrenome.
       id: 'latam', nome: 'LATAM',
+      generico: 'https://www.latamairlines.com/br/pt/minhas-viagens',
       eh: function (cia, nvoo) { return /latam|\btam\b/i.test(cia) || /^(LA|JJ)\s*\d/i.test(nvoo); },
       url: function (ctx) {
         var num = numCompraDe(ctx.r);
@@ -123,7 +129,7 @@
     }
   ];
 
-  // Devolve { url, cia, nome } ou null
+  // Devolve { url, cia, nome, generico } ou null (generico:true = página geral da cia)
   function montar(r, opcoes) {
     if (!r || (r.tipo !== 'voo' && r.tipo !== 'pacote')) return null;
     var pnr = pnrPrincipal(r); // pode vir vazio: cada companhia decide se exige
@@ -133,7 +139,8 @@
       var c = CIAS[i];
       if (!c.eh(cia, nvoo)) continue;
       var url = c.url({ r: r, opcoes: opcoes || {}, pnr: pnr, cia: cia, nvoo: nvoo });
-      return url ? { url: url, cia: c.id, nome: c.nome } : null;
+      if (url) return { url: url, cia: c.id, nome: c.nome, generico: false };
+      return c.generico ? { url: c.generico, cia: c.id, nome: c.nome, generico: true } : null;
     }
     return null;
   }
