@@ -611,6 +611,7 @@ header{animation:fadeUp .45s ease both}
 <script src="iata.js"></script>
 <script src="bom-dia.js"></script>
 <script src="pdf-reserva.js"></script>
+<script src="link-reserva.js"></script>
 <style>
 /* ══════════════════════════════════════════════════════════════════════
    LAYOUT COM MENU LATERAL (29/10/2026) — mesmo padrão do painel-cdv e do
@@ -6273,7 +6274,7 @@ function renderReservas() {
     + '<th style="width:115px">Início</th>'
     + '<th style="width:115px">Fim</th>'
     + '<th style="width:120px">Localizador</th>'
-    + '<th style="width:150px"></th>'
+    + '<th style="width:180px"></th>'
     + '<th style="width:26px"></th>'
     + '</tr></thead><tbody>'
     + list.map(function(r){
@@ -6297,11 +6298,14 @@ function renderReservas() {
         : '';
       var icon = ((r.tipo==='carro' && r.subtipo && SUBTIPO_ICON[r.subtipo]) || TIPO_LABEL[r.tipo].split(' ')[0]);
       var loc = (r.tipo === 'pacote' && r.pacoteLocalizador) || r.pnr || r.conf || '—';
+      // Link "Acessar reserva" no site da companhia (link-reserva.js; só cias mapeadas)
+      var _lk = window.LinkReserva ? LinkReserva.montar(r) : null;
 
       var detalhe = '<div class="res-card-body" style="grid-template-columns:' + resGridCols(r, cols) + ';gap:0">'
         + cols.filter(function(c){ return c[1] !== null && c[1] !== undefined && c[1] !== ''; })
               .map(function(c){ return '<div class="res-col"><div class="res-col-label">'+c[0]+'</div><div class="res-col-val">'+c[1]+'</div></div>'; }).join('')
         + '</div>'
+        + (_lk ? '<div style="margin-top:10px"><a href="' + escHtml(_lk.url) + '" target="_blank" rel="noopener" style="font-size:12px;font-weight:700;color:var(--blue);text-decoration:none">↗ Acessar reserva no site da ' + escHtml(_lk.nome) + '</a></div>' : '')
         + (function(){
             var _e = calcularEconomia(r);
             if (!(_e.valor > 0)) return '';
@@ -6333,6 +6337,7 @@ function renderReservas() {
         + '<td class="dem-td-acoes" onclick="event.stopPropagation()">'
         +   (r.msgPendente ? '<button class="dem-acao" title="Mensagem não enviada — clique para reenviar" style="color:#f59e0b" data-vid="'+r.id+'" onclick="reenviarMsgPendente(this.dataset.vid)">↻</button>' : '')
         +   ((r.temArquivo || (r.arquivoAnexo && r.arquivoAnexo.nome)) ? '<button class="dem-acao" title="Ver bilhete" data-vid="'+r.id+'" onclick="verArquivoAnexo(this.dataset.vid)">📎</button>' : '')
+        +   (_lk ? '<a class="dem-acao" href="' + escHtml(_lk.url) + '" target="_blank" rel="noopener" title="' + escHtml('Acessar reserva no site da ' + _lk.nome) + '" style="text-decoration:none;color:inherit">↗</a>' : '')
         +   '<button class="dem-acao" title="PDF da reserva" data-vid="'+r.id+'" onclick="abrirPdfReserva(this.dataset.vid)">🧾</button>'
         +   '<button class="dem-acao" title="Editar" data-vid="'+r.id+'" onclick="editarReserva(this.dataset.vid)">✏️</button>'
         +   '<button class="dem-acao" title="Duplicar" data-vid="'+r.id+'" onclick="duplicarReserva(this.dataset.vid)">📄</button>'

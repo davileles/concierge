@@ -106,6 +106,13 @@
         "function sobrenomesCheckin("
       ]
     },
+    "link-reserva.js": {
+      "minLinhas": 80,
+      "obrigatorio": [
+        "function montar(",
+        "function sobrenome("
+      ]
+    },
     "pdf-reserva.js": {
       "minLinhas": 600,
       "obrigatorio": [
