@@ -11,7 +11,10 @@
  *
  * Para mapear uma companhia nova: acrescentar UMA entrada na lista `CIAS`
  * ({ id, nome, eh(cia, nvoo), url(ctx) }). Companhia não mapeada → sem link
- * (o botão não aparece).
+ * (o botão não aparece). Cada companhia decide o que exige: Azul e Air Europa
+ * abrem pelo localizador (PNR); a LATAM não aceita o localizador e abre pelo
+ * número de compra (`numCompra`, LA + 7 dígitos + 4 letras, ex. LA9577005HNJA),
+ * gravado na reserva ou tirado do nome do anexo do comprovante.
  */
 (function (raiz, fabrica) {
   var api = fabrica();
@@ -54,11 +57,40 @@
     return '';
   }
 
+  // Número de compra da LATAM: LA + 6 a 8 dígitos + 3 a 5 letras (normalmente LA + 7 + 4)
+  var RE_NUM_COMPRA = /^LA\d{6,8}[A-Z]{3,5}$/;
+  var RE_NUM_COMPRA_TEXTO = /(^|[^A-Z0-9])(LA\d{6,8}[A-Z]{3,5})(?![A-Z0-9])/;
+
+  // Acha o número de compra num texto qualquer (ex. nome do PDF). '' se não achar.
+  function numCompraDoTexto(s) {
+    var m = String(s || '').toUpperCase().match(RE_NUM_COMPRA_TEXTO);
+    return m ? m[2] : '';
+  }
+
+  // Número de compra da reserva: campo numCompra (normalizado) ou, se faltar,
+  // o que aparecer no nome de um anexo (arquivosAnexos[].nome, arquivoAnexo.nome).
+  function numCompraDe(r) {
+    if (!r) return '';
+    var n = String(r.numCompra || '').toUpperCase().replace(/\s+/g, '');
+    if (RE_NUM_COMPRA.test(n)) return n;
+    var nomes = [];
+    if (Array.isArray(r.arquivosAnexos)) {
+      r.arquivosAnexos.forEach(function (a) { if (a && a.nome) nomes.push(a.nome); });
+    }
+    if (r.arquivoAnexo && r.arquivoAnexo.nome) nomes.push(r.arquivoAnexo.nome);
+    for (var i = 0; i < nomes.length; i++) {
+      var achado = numCompraDoTexto(nomes[i]);
+      if (achado) return achado;
+    }
+    return '';
+  }
+
   var CIAS = [
     {
       id: 'aireuropa', nome: 'Air Europa',
       eh: function (cia, nvoo) { return /air\s*europa/i.test(cia) || /^UX\s*\d/i.test(nvoo); },
       url: function (ctx) {
+        if (!ctx.pnr) return '';
         var sob = sobrenome(ctx.r, ctx.opcoes);
         if (!sob) return '';
         return 'https://www.aireuropa.com/br/br/mytrips/managereservation?reservationId=' +
@@ -70,10 +102,23 @@
       id: 'azul', nome: 'Azul',
       eh: function (cia, nvoo) { return /azul/i.test(cia) || /^AD\s*\d/i.test(nvoo); },
       url: function (ctx) {
+        if (!ctx.pnr) return '';
         var origem = String((ctx.r && ctx.r.origem) || '').trim().toUpperCase();
         if (!origem) return '';
         return 'https://www.voeazul.com.br/br/pt/home/minhas-viagens?pnr=' +
           encodeURIComponent(ctx.pnr) + '&origin=' + encodeURIComponent(origem);
+      }
+    },
+    {
+      // A LATAM recusa o localizador (INVALID_ORDER): abre pelo número de compra
+      id: 'latam', nome: 'LATAM',
+      eh: function (cia, nvoo) { return /latam|\btam\b/i.test(cia) || /^(LA|JJ)\s*\d/i.test(nvoo); },
+      url: function (ctx) {
+        var num = numCompraDe(ctx.r);
+        var sob = sobrenome(ctx.r, ctx.opcoes).toLowerCase();
+        if (!num || !sob) return '';
+        return 'https://www.latamairlines.com/br/pt/minhas-viagens/second-detail?orderId=' +
+          encodeURIComponent(num) + '&lastname=' + encodeURIComponent(sob);
       }
     }
   ];
@@ -81,8 +126,7 @@
   // Devolve { url, cia, nome } ou null
   function montar(r, opcoes) {
     if (!r || (r.tipo !== 'voo' && r.tipo !== 'pacote')) return null;
-    var pnr = pnrPrincipal(r);
-    if (!pnr) return null;
+    var pnr = pnrPrincipal(r); // pode vir vazio: cada companhia decide se exige
     var cia = String(r.ciaIda || r.cia || '');
     var nvoo = String(r.nvooIda || r.nvoo || '').trim();
     for (var i = 0; i < CIAS.length; i++) {
@@ -94,5 +138,8 @@
     return null;
   }
 
-  return { montar: montar, sobrenome: sobrenome, pnrPrincipal: pnrPrincipal, CIAS: CIAS };
+  return {
+    montar: montar, sobrenome: sobrenome, pnrPrincipal: pnrPrincipal,
+    numCompraDe: numCompraDe, numCompraDoTexto: numCompraDoTexto, CIAS: CIAS
+  };
 });
