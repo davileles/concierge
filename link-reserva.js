@@ -17,7 +17,8 @@
  * gravado na reserva ou tirado do nome do anexo do comprovante. LATAM sem
  * número de compra ou sem sobrenome abre a página geral "Minhas viagens"
  * (`generico`; a pessoa digita localizador e sobrenome) e `montar` devolve
- * `generico: true`.
+ * `generico: true`. A Air France não tem link direto: entra só com o link
+ * geral (`generico`), onde a pessoa digita código da reserva e sobrenome.
  */
 (function (raiz, fabrica) {
   var api = fabrica();
@@ -100,6 +101,16 @@
           encodeURIComponent(ctx.pnr) + '&lastName=' + encodeURIComponent(sob) +
           '&checkinBox=false&search=true';
       }
+    },
+    {
+      // Air France: sem link direto (conferido em 08/12/2026). /trip, /trip/flight-details
+      // e /trip/trip-details com ?bookingCode=&lastName= não abrem nem preenchem nada, e o
+      // endereço final /trip/trip-details/<uuid> é da sessão do navegador. Abre sempre a
+      // página geral (generico), onde a pessoa digita código da reserva e sobrenome.
+      id: 'airfrance', nome: 'Air France',
+      generico: 'https://wwws.airfrance.com.br/trip/flight-details',
+      eh: function (cia, nvoo) { return /air\s*france/i.test(cia) || /^AF\s*-?\s*\d/i.test(nvoo); },
+      url: function () { return ''; }
     },
     {
       id: 'azul', nome: 'Azul',
