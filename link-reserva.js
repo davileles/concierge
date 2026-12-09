@@ -17,7 +17,7 @@
  * gravado na reserva ou tirado do nome do anexo do comprovante. LATAM sem
  * número de compra ou sem sobrenome abre a página geral "Minhas viagens"
  * (`generico`; a pessoa digita localizador e sobrenome) e `montar` devolve
- * `generico: true`. Air France e GOL não têm link direto: entram só com o
+ * `generico: true`. Air France, flydubai e GOL não têm link direto: entram só com o
  * link geral (`generico`), onde a pessoa digita os dados da reserva.
  */
 (function (raiz, fabrica) {
@@ -122,6 +122,14 @@
         return 'https://www.voeazul.com.br/br/pt/home/minhas-viagens?pnr=' +
           encodeURIComponent(ctx.pnr) + '&origin=' + encodeURIComponent(origem);
       }
+    },
+    {
+      // flydubai: sem link direto (informado pelo Davi em 09/12/2026). Abre sempre a
+      // página geral (generico), onde a pessoa acessa "Manage booking".
+      id: 'flydubai', nome: 'flydubai',
+      generico: 'https://www.flydubai.com/en-br/',
+      eh: function (cia, nvoo) { return /fly\s*dubai/i.test(cia) || /^FZ\s*-?\s*\d/i.test(nvoo); },
+      url: function () { return ''; }
     },
     {
       // GOL: sem link direto (informado pelo Davi em 08/12/2026). A pessoa digita os
