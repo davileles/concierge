@@ -1531,6 +1531,13 @@ async function main() {
         // O lookup via Apps Script pode falhar por nome divergente/coluna vazia,
         // então não dependemos exclusivamente dele.
         const grupo = cli?.grupo || res.grupo;
+        // Reserva com mais de um cliente (09/12/2026): grupo de cada co-cliente
+        // (nome exato no cadastro), sem repetir grupo nem o do principal.
+        const gruposCo = [];
+        for (const nomeCo of (Array.isArray(res.coClientes) ? res.coClientes : [])) {
+          const g = clientes.find(c => c.nome === nomeCo)?.grupo;
+          if (g && g !== grupo && !gruposCo.includes(g)) gruposCo.push(g);
+        }
 
         const horas = horasAte(data, hora, local);
         console.log(`  "${res.cliente}" ${data} ${hora} → ${horas.toFixed(1)}h${grupo ? '' : '  ⚠️ sem grupo WhatsApp (nem via Apps Script, nem na reserva)'}`);
@@ -1539,19 +1546,43 @@ async function main() {
         // Loga qualquer reserva próxima da janela (ou dentro dela), com ou sem grupo,
         // pra dar visibilidade mesmo quando o motivo de não disparar é falta de grupo.
         if (disparar || (horas >= 0 && horas <= janela + 6)) {
-          logDebug({ modelo: mod.nome, gatilho: mod.gatilho, reservaId: res.id, cliente: res.cliente, horasRestantes: Number(horas.toFixed(2)), janela, temGrupo: !!grupo, disparar });
+          logDebug({ modelo: mod.nome, gatilho: mod.gatilho, reservaId: res.id, cliente: res.cliente, horasRestantes: Number(horas.toFixed(2)), janela, temGrupo: !!grupo, gruposCoClientes: gruposCo.length, disparar });
         }
 
-        if (!grupo) continue;
+        if (!grupo && !gruposCo.length) continue;
 
         if (disparar) {
           try {
             const nomeCliente = cli?.nome || res.cliente;
-            await enviarWhatsApp(grupo, interpolar(mod.texto, cli || { nome: res.cliente }, res, null, viagens));
-            await registrarEnvio(mod.id, res.id);
-            totalAlteracoes++;
-            resultados.push(`✅ [${mod.nome}] → "${nomeCliente}" (${data})`);
-            logDebug({ modelo: mod.nome, gatilho: mod.gatilho, reservaId: res.id, cliente: res.cliente, grupo, tentativa: 'sucesso' });
+            // A interpolação é sempre a do cliente principal
+            const texto = interpolar(mod.texto, cli || { nome: res.cliente }, res, null, viagens);
+            // Grupo principal primeiro: se falhar, cai no catch como antes (sem marcar, tenta de novo)
+            let algumOk = false;
+            if (grupo) {
+              await enviarWhatsApp(grupo, texto);
+              algumOk = true;
+              resultados.push(`✅ [${mod.nome}] → "${nomeCliente}" (${data})`);
+              logDebug({ modelo: mod.nome, gatilho: mod.gatilho, reservaId: res.id, cliente: res.cliente, grupo, tentativa: 'sucesso' });
+            }
+            // Co-clientes: falha num grupo não impede os outros nem a marca
+            for (const g of gruposCo) {
+              try {
+                await enviarWhatsApp(g, texto);
+                algumOk = true;
+                resultados.push(`✅ [${mod.nome}] → co-cliente de "${nomeCliente}" (${data})`);
+                logDebug({ modelo: mod.nome, gatilho: mod.gatilho, reservaId: res.id, cliente: res.cliente, grupo: g, coCliente: true, tentativa: 'sucesso' });
+              } catch (eCo) {
+                resultados.push(`❌ [${mod.nome}] co-cliente de "${res.cliente}": ${eCo.message}`);
+                console.error('  ❌ (co-cliente)', eCo.message);
+                logDebug({ modelo: mod.nome, gatilho: mod.gatilho, reservaId: res.id, cliente: res.cliente, grupo: g, coCliente: true, tentativa: 'erro', erro: eCo.message });
+              }
+            }
+            // Marca uma vez por modelo+reserva, depois de tentar todos os grupos.
+            // Sem grupo principal e com todos os co-clientes falhando: não marca (tenta de novo).
+            if (algumOk) {
+              await registrarEnvio(mod.id, res.id);
+              totalAlteracoes++;
+            }
           } catch(e) {
             resultados.push(`❌ [${mod.nome}] "${res.cliente}": ${e.message}`);
             console.error('  ❌', e.message);
