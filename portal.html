@@ -787,7 +787,7 @@ function renderPortal() {
   if (viagens.length) {
     html += '<section class="secao"><div class="secao-topo"><div class="sobrelinha">Suas viagens</div>'
       + '<h2 class="secao-titulo">Reservas por viagem</h2></div>'
-      + viagens.map(function(v, vi){ return viagemHTML(v, vi, porId, hoje, vi === 0); }).join('') + '</section>';
+      + viagens.map(function(v, vi){ return viagemHTML(v, vi, porId, hoje, false); }).join('') + '</section>';
   }
   if (avulsas.length) {
     html += '<section class="secao"><div class="secao-topo"><div class="sobrelinha">' + (viagens.length ? 'Fora das viagens acima' : 'Suas reservas') + '</div>'
