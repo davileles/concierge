@@ -17,8 +17,9 @@
  * gravado na reserva ou tirado do nome do anexo do comprovante. LATAM sem
  * número de compra ou sem sobrenome abre a página geral "Minhas viagens"
  * (`generico`; a pessoa digita localizador e sobrenome) e `montar` devolve
- * `generico: true`. Air France, flydubai e GOL não têm link direto: entram só com o
- * link geral (`generico`), onde a pessoa digita os dados da reserva.
+ * `generico: true`. Air France, flydubai, GOL e Qatar Airways não têm link
+ * direto: entram só com o link geral (`generico`), onde a pessoa digita os
+ * dados da reserva.
  */
 (function (raiz, fabrica) {
   var api = fabrica();
@@ -155,6 +156,14 @@
         return 'https://www.latamairlines.com/br/pt/minhas-viagens/second-detail?orderId=' +
           encodeURIComponent(num) + '&lastname=' + encodeURIComponent(sob);
       }
+    },
+    {
+      // Qatar Airways: sem link direto (informado pelo Davi em 09/12/2026). Abre sempre a
+      // página geral (generico), onde a pessoa acessa a reserva.
+      id: 'qatar', nome: 'Qatar Airways',
+      generico: 'https://www.qatarairways.com/pt-br/homepage.html',
+      eh: function (cia, nvoo) { return /qatar/i.test(cia) || /^QR\s*-?\s*\d/i.test(nvoo); },
+      url: function () { return ''; }
     }
   ];
 
