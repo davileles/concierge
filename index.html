@@ -4529,6 +4529,9 @@ function limparForm() {
   window._reservaEditandoOriginal = null;
   window._viagemAssocTocada = false;
   var _chkAnt = document.getElementById('f-viagem-anteriores'); if (_chkAnt) _chkAnt.checked = false;
+  // Caixa "Economia Gerada": some junto com a limpeza do formulario
+  var _ecoBox = document.getElementById('economia-box'); if (_ecoBox) _ecoBox.style.display = 'none';
+  var _ecoRen = document.getElementById('economia-render'); if (_ecoRen) _ecoRen.innerHTML = '';
   var _anxRot = document.getElementById('f-anexos-roteiro'); if (_anxRot) _anxRot.checked = true;
   var btnCancelar = document.getElementById('btn-cancelar-edicao');
   if (btnCancelar) btnCancelar.style.display = 'none';
@@ -6934,6 +6937,9 @@ function preencherFormReserva(r, modo) {
   reformatarCamposMilhar();
   // Campos ja preenchidos: regera a previa da mensagem com os dados da reserva
   onMsgCtxChange('nf');
+  // Recalcula a caixa "Economia Gerada" com os dados desta reserva: setVal nao dispara
+  // 'input', entao sem isto a caixa ficava com a conta da reserva aberta antes.
+  atualizarEconomiaBox();
 }
 
 function editarReserva(id) {
