@@ -910,7 +910,13 @@ header.topo{position:sticky;top:0;z-index:150;height:var(--topo-h);display:flex;
 
     <div class="g2">
       <div class="field">
-        <label>Associar a uma Viagem <span class="tag">opcional</span></label>
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 10px">
+          <label>Associar a uma Viagem <span class="tag">opcional</span></label>
+          <label for="f-viagem-anteriores" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;margin:0;text-transform:none;letter-spacing:0;font-size:11px;font-weight:500;color:var(--muted)">
+            <input type="checkbox" id="f-viagem-anteriores" onchange="onViagemAnterioresChange()" style="appearance:auto;-webkit-appearance:auto;width:14px;height:14px;padding:0;margin:0;flex-shrink:0;accent-color:var(--accent);cursor:pointer"/>
+            Mostrar viagens anteriores
+          </label>
+        </div>
         <select id="f-viagem-assoc" onchange="window._viagemAssocTocada=true;onViagemAssocChange()">
           <option value="">Não associar a nenhuma viagem</option>
         </select>
@@ -4130,18 +4136,30 @@ function setClientesReservaDeTexto(str, silencioso) {
   return nomes.length;
 }
 
-// Refiltra o seletor de viagem mantendo a viagem/atividade escolhidas se ainda valem
+// Refiltra o seletor de viagem mantendo a viagem/atividade escolhidas se ainda valem.
+// Devolve true se a viagem escolhida antes ficou de fora (seleção caiu para vazio).
+// Em edição, a viagem já ligada à reserva continua na lista (manterId), mesmo concluída.
 function refiltrarViagemCoClientes() {
   var sel = document.getElementById('f-viagem-assoc');
   var selAtiv = document.getElementById('f-atividade-assoc');
   var antes = sel ? sel.value : '';
   var ativAntes = selAtiv ? selAtiv.value : '';
-  populateViagemAssocSelect();
+  var resId = window._reservaEditandoId;
+  var vinc = resId ? (viagens || []).find(function(v){
+    return (v.atividades || []).some(function(a){ return a && a.reservaId === resId; });
+  }) : null;
+  populateViagemAssocSelect(vinc ? vinc.id : '');
   if (sel && antes && Array.prototype.some.call(sel.options, function(o){ return o.value === antes; })) {
     sel.value = antes;
     onViagemAssocChange();
     if (selAtiv && ativAntes !== '' && Array.prototype.some.call(selAtiv.options, function(o){ return o.value === ativAntes; })) selAtiv.value = ativAntes;
+    return false;
   }
+  return !!antes;
+}
+// Caixa "Mostrar viagens anteriores" (Nova Reserva): inclui as viagens concluídas no seletor
+function onViagemAnterioresChange() {
+  if (refiltrarViagemCoClientes()) window._viagemAssocTocada = true;
 }
 
 function renderChipsCoClientes() {
@@ -4510,6 +4528,7 @@ function limparForm() {
   window._reservaEditandoId = null;
   window._reservaEditandoOriginal = null;
   window._viagemAssocTocada = false;
+  var _chkAnt = document.getElementById('f-viagem-anteriores'); if (_chkAnt) _chkAnt.checked = false;
   var _anxRot = document.getElementById('f-anexos-roteiro'); if (_anxRot) _anxRot.checked = true;
   var btnCancelar = document.getElementById('btn-cancelar-edicao');
   if (btnCancelar) btnCancelar.style.display = 'none';
@@ -4672,11 +4691,12 @@ function _listaClientesViagem(v) {
 // Regras: (1) primeiro o cliente, depois a viagem — só aparecem as viagens dele;
 // (2) viagem concluída (viagemPassada: última data já passou) não aparece.
 // Exceção: a viagem já vinculada (manterId) sempre aparece, marcada "concluída".
-function viagensParaSelect(nomesClientes, manterId) {
+// incluirPassadas: mostra também as concluídas (caixa "Mostrar viagens anteriores" da Nova Reserva).
+function viagensParaSelect(nomesClientes, manterId, incluirPassadas) {
   var nomes = (nomesClientes || []).filter(Boolean);
   return viagens.filter(function(v) {
     if (manterId && v.id === manterId) return true;
-    if (viagemPassada(v)) return false;
+    if (!incluirPassadas && viagemPassada(v)) return false;
     if (!nomes.length) return true;
     return _listaClientesViagem(v).some(function(c) {
       return nomes.some(function(n){ return mesmoCliente(c, n); });
@@ -4691,7 +4711,7 @@ function rotuloViagemSelect(v) {
   return label;
 }
 // Preenche um <select> de viagem. Sem cliente: fica travado pedindo o cliente.
-function preencherSelectViagem(sel, nomesClientes, manterId, textoVazio) {
+function preencherSelectViagem(sel, nomesClientes, manterId, textoVazio, incluirPassadas) {
   var nomes = (nomesClientes || []).filter(Boolean);
   sel.innerHTML = '';
   if (!nomes.length && !manterId) {
@@ -4704,11 +4724,11 @@ function preencherSelectViagem(sel, nomesClientes, manterId, textoVazio) {
   opt0.value = '';
   opt0.textContent = textoVazio;
   sel.appendChild(opt0);
-  var lista = viagensParaSelect(nomes, manterId);
+  var lista = viagensParaSelect(nomes, manterId, incluirPassadas);
   if (!lista.length) {
     var optN = document.createElement('option');
     optN.disabled = true;
-    optN.textContent = 'Nenhuma viagem em aberto para ' + nomes.map(toTitleCase).join(', ');
+    optN.textContent = (incluirPassadas ? 'Nenhuma viagem para ' : 'Nenhuma viagem em aberto para ') + nomes.map(toTitleCase).join(', ');
     sel.appendChild(optN);
   }
   lista.forEach(function(v) {
@@ -4727,7 +4747,8 @@ function populateViagemAssocSelect(reservadoParaId) {
   var clienteSel = toTitleCase((getVal('f-cliente') || '').trim());
   // Viagens do principal OU de qualquer co-cliente (#f-coclientes)
   var nomesSel = (clienteSel ? [clienteSel] : []).concat(getCoClientesForm());
-  preencherSelectViagem(sel, nomesSel, reservadoParaId || '', 'Não associar a nenhuma viagem');
+  var chkAnt = document.getElementById('f-viagem-anteriores');
+  preencherSelectViagem(sel, nomesSel, reservadoParaId || '', 'Não associar a nenhuma viagem', !!(chkAnt && chkAnt.checked));
   onViagemAssocChange();
 }
 // Nome completo, sem cortar (antes cortava em 3 palavras e, como os clientes
@@ -6688,6 +6709,7 @@ function verArquivoAnexo(id) {
 // modo: 'editar' (padrao) ou 'duplicar'
 function preencherFormReserva(r, modo) {
   window._viagemAssocTocada = false;
+  var _chkAnt = document.getElementById('f-viagem-anteriores'); if (_chkAnt) _chkAnt.checked = false;
   var id = r.id;
   var _dup = (modo === 'duplicar');
   window._editandoReserva = true;
