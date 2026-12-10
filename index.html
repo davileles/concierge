@@ -6529,15 +6529,25 @@ function renderReservas() {
     return;
   }
 
-  // Ordenar por data crescente
+  // Ordenar por data crescente.
+  // Ativas/futuras: proxima data relevante (resProxData).
+  // Passadas: data em que a reserva aconteceu (inicio: ida do voo, check-in, retirada...).
+  var _ordPassadas = activeFilter === 'passadas';
+  var _chaveOrd = function(r) {
+    if (_ordPassadas) { var d = resDatas(r); return d.inicio || d.fim || dataISO(r.cadastro) || ''; }
+    return resProxData(r).data || dataISO(r.cadastro) || '';
+  };
   list.sort(function(a, b) {
-    var da = resProxData(a).data || dataISO(a.cadastro) || '';
-    var db = resProxData(b).data || dataISO(b.cadastro) || '';
+    var da = _chaveOrd(a);
+    var db = _chaveOrd(b);
     if (da !== db) return da < db ? -1 : 1;
     // Desempate por horário de partida
     var ha = a.horaPartida || a.horaPasseio || '';
     var hb = b.horaPartida || b.horaPasseio || '';
-    return ha < hb ? -1 : ha > hb ? 1 : 0;
+    if (ha !== hb) return ha < hb ? -1 : 1;
+    // Passadas: mesmo inicio e horario -> a que termina antes vem primeiro
+    if (_ordPassadas) { var fa = resDatas(a).fim || ''; var fb = resDatas(b).fim || ''; return fa < fb ? -1 : fa > fb ? 1 : 0; }
+    return 0;
   });
 
   grid.innerHTML = '<div class="dem-tabela-wrap"><table class="dem-tabela">'
