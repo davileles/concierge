@@ -883,25 +883,22 @@ header.topo{position:sticky;top:0;z-index:150;height:var(--topo-h);display:flex;
         </select>
       </div>
       <div class="field">
-        <label>Cliente <span style="color:var(--accent)">*</span></label>
-        <select id="f-cliente" onchange="tirarPrincipalDosCoClientes();populateViagemAssocSelect();onMsgCtxChange('nf')">
+        <label>Cliente(s) <span style="color:var(--accent)">*</span></label>
+        <!-- Campo único: o 1º chip é o principal (#f-cliente); os demais vão para #f-coclientes -->
+        <div class="cli-multi-wrap">
+          <div class="cli-multi-box" id="f-coclientes-box" onclick="focarBuscaCoClientes(event)">
+            <span id="f-coclientes-chips"></span>
+            <input type="text" id="f-coclientes-busca" autocomplete="off" placeholder="Buscar cliente…"
+                   oninput="onBuscaCoClientesInput()" onfocus="onBuscaCoClientesInput()"
+                   onkeydown="onBuscaCoClientesKey(event)" onblur="fecharDropCoClientesLento()" />
+          </div>
+          <div class="cli-multi-drop" id="f-coclientes-drop" style="display:none"></div>
+        </div>
+        <select id="f-cliente" style="display:none" tabindex="-1" aria-hidden="true">
           <option value="">Selecione o cliente…</option>
         </select>
+        <input type="hidden" id="f-coclientes" />
       </div>
-    </div>
-
-    <div class="field">
-      <label>Outros clientes desta reserva <span class="tag">opcional</span></label>
-      <div class="cli-multi-wrap">
-        <div class="cli-multi-box" id="f-coclientes-box" onclick="focarBuscaCoClientes(event)">
-          <span id="f-coclientes-chips"></span>
-          <input type="text" id="f-coclientes-busca" autocomplete="off" placeholder="Digite para buscar e clique para adicionar…"
-                 oninput="onBuscaCoClientesInput()" onfocus="onBuscaCoClientesInput()"
-                 onkeydown="onBuscaCoClientesKey(event)" onblur="fecharDropCoClientesLento()" />
-        </div>
-        <div class="cli-multi-drop" id="f-coclientes-drop" style="display:none"></div>
-      </div>
-      <input type="hidden" id="f-coclientes" />
     </div>
 
     <div class="field">
@@ -3889,7 +3886,8 @@ function populateClienteSelect() {
     opt.textContent = nome;
     sel.appendChild(opt);
   });
-  if (cur) sel.value = toTitleCase(cur);
+  if (cur) { _garantirOpcaoClienteReserva(sel, toTitleCase(cur)); sel.value = toTitleCase(cur); }
+  renderChipsCoClientes();
   popularDatalistClientes();
 }
 
@@ -4055,22 +4053,42 @@ function onBuscaClientesKey(ev) {
   if (ev.key === 'Escape') { fecharDropClientes(); return; }
 }
 
-// ══ OUTROS CLIENTES DA RESERVA (Nova Reserva, desde 09/12/2026) ══
-// Fonte da verdade: input oculto #f-coclientes ("A, B"); ao salvar vira
-// reserva.coClientes (array). Só clientes do cadastro; nunca o principal.
+// ══ CLIENTE(S) DA RESERVA (Nova Reserva; campo único desde 09/12/2026) ══
+// Um campo de chips só. O 1º chip é o cliente principal e fica no select
+// oculto #f-cliente (lido por getVal('f-cliente') em vários pontos); os demais
+// ficam no input oculto #f-coclientes ("A, B") e, ao salvar, viram
+// reserva.coClientes (array). Sugestões só do cadastro, em ordem alfabética.
 var _coCliDropIdx = -1;
 var _coCliDropTimer = null;
 
+// Só os co-clientes (sem o principal)
 function getCoClientesForm() {
   var el = document.getElementById('f-coclientes');
   return el ? parseClientesStr(el.value) : [];
 }
 
+// Lista exibida nos chips: [principal, ...co-clientes]
+function getClientesReservaForm() {
+  var p = toTitleCase(((document.getElementById('f-cliente') || {}).value || '').trim());
+  return (p ? [p] : []).concat(getCoClientesForm());
+}
+
+// Garante a <option> no select oculto para o valor não se perder
+function _garantirOpcaoClienteReserva(sel, nome) {
+  if (!sel || !nome) return;
+  for (var i = 0; i < sel.options.length; i++) if (sel.options[i].value === nome) return;
+  var opt = document.createElement('option');
+  opt.value = nome;
+  opt.textContent = nome;
+  sel.appendChild(opt);
+}
+
+// Grava a lista: 1º = principal (#f-cliente), resto = #f-coclientes.
 // silencioso=true: só grava e redesenha os chips (usado ao preencher o form)
-function setCoClientesForm(lista, silencioso) {
+function setClientesReservaForm(lista, silencioso) {
+  var sel = document.getElementById('f-cliente');
   var el = document.getElementById('f-coclientes');
-  if (!el) return;
-  var principal = (document.getElementById('f-cliente') || {}).value || '';
+  if (!sel || !el) return;
   var vistos = {};
   var limpa = (lista || []).map(function(n){ return toTitleCase(String(n == null ? '' : n).trim()); })
     .filter(function(n){
@@ -4078,18 +4096,38 @@ function setCoClientesForm(lista, silencioso) {
       var k = _normNome(n);
       if (vistos[k]) return false;
       vistos[k] = 1;
-      return !(principal && _normNome(principal) === k);
+      return true;
     });
-  el.value = limpa.join(', ');
+  var antesP = sel.value || '';
+  var antesCo = el.value || '';
+  var novoP = limpa[0] || '';
+  _garantirOpcaoClienteReserva(sel, novoP);
+  sel.value = novoP;
+  el.value = limpa.slice(1).join(', ');
   renderChipsCoClientes();
-  if (!silencioso) refiltrarViagemCoClientes();
+  if (silencioso) return;
+  if (_normNome(antesP) !== _normNome(novoP)) {
+    // Mesmo efeito do antigo onchange do select de cliente
+    populateViagemAssocSelect();
+    onMsgCtxChange('nf');
+    agendarEconomia();
+  } else if (antesCo !== el.value) {
+    refiltrarViagemCoClientes();
+  }
 }
 
-// Principal mudou para alguém que estava nos chips: tira dos chips
-function tirarPrincipalDosCoClientes() {
-  var lista = getCoClientesForm();
-  if (!lista.length) return;
-  setCoClientesForm(lista, true);
+// Preenche a partir de texto livre ("A, B" de demanda/viagem): só nomes que
+// existem no cadastro, com a grafia do cadastro; 1º = principal
+function setClientesReservaDeTexto(str, silencioso) {
+  var nomes = [];
+  parseClientesStr(str).forEach(function(n){
+    var k = _normNome(n);
+    for (var i = 0; i < clientes.length; i++) {
+      if (_normNome(clientes[i].nome) === k) { nomes.push(toTitleCase(clientes[i].nome)); return; }
+    }
+  });
+  if (nomes.length) setClientesReservaForm(nomes, silencioso);
+  return nomes.length;
 }
 
 // Refiltra o seletor de viagem mantendo a viagem/atividade escolhidas se ainda valem
@@ -4109,23 +4147,28 @@ function refiltrarViagemCoClientes() {
 function renderChipsCoClientes() {
   var box = document.getElementById('f-coclientes-chips');
   if (!box) return;
-  box.innerHTML = getCoClientesForm().map(function(n, i) {
+  var lista = getClientesReservaForm();
+  box.innerHTML = lista.map(function(n, i) {
     return '<span class="cli-chip"><span>' + escHtml(n) + '</span>'
+      + (i === 0 ? '<span style="font-size:10px;font-weight:500;color:var(--muted)" title="Mensagem, PDF e check-in saem no nome deste cliente">principal</span>' : '')
       + '<button type="button" title="Remover" onclick="removerCoClienteForm(event,' + i + ')">&times;</button></span>';
   }).join('');
+  var b = document.getElementById('f-coclientes-busca');
+  if (b) b.placeholder = lista.length ? 'Adicionar outro cliente…' : 'Buscar cliente…';
 }
 
+// Remove o chip i da lista inteira (remover o 1º promove o 2º a principal)
 function removerCoClienteForm(ev, i) {
   if (ev) { ev.stopPropagation(); ev.preventDefault(); }
-  var lista = getCoClientesForm();
+  var lista = getClientesReservaForm();
   lista.splice(i, 1);
-  setCoClientesForm(lista);
+  setClientesReservaForm(lista);
 }
 
 function adicionarCoClienteForm(nome) {
   nome = String(nome || '').trim();
   if (!nome) return;
-  setCoClientesForm(getCoClientesForm().concat([nome]));
+  setClientesReservaForm(getClientesReservaForm().concat([nome]));
   var b = document.getElementById('f-coclientes-busca');
   if (b) { b.value = ''; b.focus(); }
   onBuscaCoClientesInput();
@@ -4148,10 +4191,9 @@ function fecharDropCoClientesLento() {
   _coCliDropTimer = setTimeout(fecharDropCoClientes, 180);
 }
 
-// Candidatos do cadastro: nem o principal nem os já escolhidos; ordem alfabética
+// Candidatos do cadastro: nenhum já escolhido (principal incluído); ordem alfabética
 function candidatosCoClientes(termo) {
-  var jaSel = getCoClientesForm().map(_normNome);
-  var principal = _normNome((document.getElementById('f-cliente') || {}).value || '');
+  var jaSel = getClientesReservaForm().map(_normNome);
   var vistos = {};
   var t = _normNome(termo);
   return clientes
@@ -4161,7 +4203,7 @@ function candidatosCoClientes(termo) {
       var k = _normNome(n);
       if (vistos[k]) return false;
       vistos[k] = 1;
-      if (k === principal || jaSel.indexOf(k) !== -1) return false;
+      if (jaSel.indexOf(k) !== -1) return false;
       return !t || k.indexOf(t) !== -1;
     })
     .sort(function(a, b){ return a.localeCompare(b, 'pt-BR'); });
@@ -4190,8 +4232,8 @@ function onBuscaCoClientesKey(ev) {
   if (!b || !drop) return;
   var opts = drop.querySelectorAll('.cli-multi-opt');
   if (ev.key === 'Backspace' && !b.value) {
-    var lista = getCoClientesForm();
-    if (lista.length) { lista.pop(); setCoClientesForm(lista); onBuscaCoClientesInput(); }
+    var lista = getClientesReservaForm();
+    if (lista.length) { lista.pop(); setClientesReservaForm(lista); onBuscaCoClientesInput(); }
     return;
   }
   if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
@@ -4535,7 +4577,7 @@ function onDemandaAssocChange() {
   var d = (typeof demandas !== 'undefined' ? demandas : []).find(function(x){ return x.id === id; });
   if (!d) return;
 
-  if (d.clientes && !getVal('f-cliente')) setVal('f-cliente', d.clientes);
+  if (d.clientes && !getVal('f-cliente')) setClientesReservaDeTexto(d.clientes, true);
 
   if (d.viagemId) {
     populateViagemAssocSelect(d.viagemId);
@@ -5867,7 +5909,7 @@ function salvarReserva(cb) {
   var tipo = getVal('f-tipo');
   var cliente = toTitleCase(getVal('f-cliente'));
   if (!tipo) { showToast('⚠️ Selecione o tipo de reserva', 'err'); _cb(false); return; }
-  if (!cliente) { showToast('⚠️ Selecione o cliente', 'err'); _cb(false); return; }
+  if (!cliente) { showToast('⚠️ Selecione o cliente', 'err'); var _bCli = document.getElementById('f-coclientes-busca'); if (_bCli) _bCli.focus(); _cb(false); return; }
 
   // Validações específicas para voo (o pacote tem o mesmo aéreo)
   if (tipo === 'voo' || tipo === 'pacote') {
@@ -6655,10 +6697,8 @@ function preencherFormReserva(r, modo) {
   var viagemAssoc = viagens.find(function(v){
     return v.atividades && v.atividades.some(function(a){ return a.reservaId === id; });
   });
-  // Co-clientes antes do seletor de viagem (ele lista as viagens deles também)
-  setVal('f-cliente', r.cliente);
-  setVal('f-coclientes', '');
-  setCoClientesForm(Array.isArray(r.coClientes) ? r.coClientes : [], true);
+  // Clientes antes do seletor de viagem (ele lista as viagens deles também)
+  setClientesReservaForm([r.cliente].concat(Array.isArray(r.coClientes) ? r.coClientes : []), true);
   populateViagemAssocSelect(viagemAssoc ? viagemAssoc.id : '');
   // Pré-selecionar a atividade específica vinculada a esta reserva
   if (viagemAssoc && !_dup) {
@@ -6672,7 +6712,6 @@ function preencherFormReserva(r, modo) {
     }
   }
   setVal('f-tipo', r.tipo); onTipoChange(false);
-  setVal('f-cliente', r.cliente);
   setVal('f-obs', r.obs||'');
   if (r.tipo==='voo'){
     setVal('f-origem',r.origem); setVal('f-destino',r.destino);
@@ -14348,7 +14387,7 @@ function criarReservaParaDemanda(demandaId) {
   if (!d) return;
   switchTab('nova');
   setTimeout(function() {
-    if (d.clientes) setVal('f-cliente', d.clientes);
+    if (d.clientes) setClientesReservaDeTexto(d.clientes, true);
     populateDemandaAssocSelect(d.id);
     onDemandaAssocChange();
     showToast('ℹ️ Preencha os dados da reserva — ao salvar, a demanda #' + String(d.numero||'').padStart(3,'0') + ' será concluída.', 'ok');

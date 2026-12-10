@@ -66,7 +66,7 @@ ul.check input{margin-top:5px;accent-color:var(--gold);width:16px;height:16px;fl
 <p>Tenha estas três coisas em mãos antes de abrir a aba:</p>
 <ol>
 <li><b>O comprovante da reserva</b> — o e-mail de confirmação (salvo como PDF ou HTML), o PDF do bilhete/voucher ou um print nítido. Pode ser mais de um arquivo da <b>mesma</b> reserva (ida e volta, um bilhete por passageiro). O painel aceita imagem (PNG, JPG, WEBP), PDF e HTML.</li>
-<li><b>O cliente já cadastrado</b> na aba Clientes. Se ele não aparecer no seletor, pare: ou o cadastro está pendente de aprovação (aba Clientes → pendentes) ou ainda não existe. Não crie reserva em nome de outro cliente "para depois corrigir".</li>
+<li><b>O cliente já cadastrado</b> na aba Clientes. Se ele não aparecer na busca do campo Cliente(s), pare: ou o cadastro está pendente de aprovação (aba Clientes → pendentes) ou ainda não existe. Não crie reserva em nome de outro cliente "para depois corrigir".</li>
 <li><b>A demanda que originou a compra</b>, se houver. Ao vincular, a demanda é concluída automaticamente no salvar.</li>
 </ol>
 <p class="note">Acesso: entre em <code>concierge.clubedoviajante.com.br</code> com o seu e-mail; o código de acesso chega por e-mail e a sessão dura 12 horas. Não compartilhe o código.</p>
@@ -78,7 +78,7 @@ ul.check input{margin-top:5px;accent-color:var(--gold);width:16px;height:16px;fl
 <ol class="steps">
 <li><b>Abra a aba <svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg> Nova reserva.</b> Se ela já tiver dados de outra reserva, clique em <b><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg> Limpar</b> antes de começar.</li>
 <li><b>Tipo de Reserva:</b> escolha entre Hospedagem, Passagem Aérea, Passeio / Atividade, Seguro Viagem ou Transporte. Em Transporte, escolha também o subtipo nos chips: Transfer, Trem, Ônibus, Ferry ou Locação de Carro.</li>
-<li><b>Cliente:</b> selecione o cliente. Só depois disso o seletor de viagem libera as viagens dele.</li>
+<li><b>Cliente(s):</b> digite parte do nome no campo e clique no cliente para adicioná-lo; repita para incluir outros clientes da mesma reserva (só aparecem clientes do cadastro). O <b>primeiro escolhido é o principal</b> (marcado como "principal"): mensagem, PDF e check-in saem no nome dele. Para trocar o principal, remova-o no × e o seguinte passa a ser o principal. Só depois de escolher o cliente o seletor de viagem libera as viagens (do principal e dos demais).</li>
 <li><b>Atender uma Demanda (opcional):</b> se a reserva responde a uma demanda aberta, selecione-a. Ela será marcada como concluída quando você salvar.</li>
 <li><b>Associar a uma Viagem (opcional, mas recomendado):</b> escolha a viagem do cliente. Viagens já concluídas não aparecem. Se houver atividade correspondente no roteiro, escolha-a em <b>Atividade na Viagem</b>; senão deixe "Criar nova atividade".</li>
 <li><b>Anexe o comprovante</b> em <b><svg class="ic" aria-hidden="true"><use href="#i-paperclip"/></svg> Ativos da Reserva</b>: clique ou arraste o(s) arquivo(s). Aguarde a mensagem "Lendo arquivo com IA…" terminar. Em verde aparece "Dados extraídos e preenchidos automaticamente" (ou "N arquivos lidos e consolidados em uma reserva").
@@ -129,7 +129,7 @@ ul.check input{margin-top:5px;accent-color:var(--gold);width:16px;height:16px;fl
 <div class="table-wrap"><table>
 <thead><tr><th>Situação</th><th>O que fazer</th></tr></thead>
 <tbody>
-<tr><td>O cliente não aparece no seletor</td><td>Verifique na aba Clientes se há cadastro pendente de aprovação. Se não houver, peça ao cliente que preencha o cadastro (link do formulário) ou cadastre pelo painel. Não use outro cliente.</td></tr>
+<tr><td>O cliente não aparece na busca do campo Cliente(s)</td><td>Verifique na aba Clientes se há cadastro pendente de aprovação. Se não houver, peça ao cliente que preencha o cadastro (link do formulário) ou cadastre pelo painel. Não use outro cliente.</td></tr>
 <tr><td>A viagem não aparece</td><td>Selecione o cliente primeiro. Viagem concluída (última data já passou) não é listada. Viagem nova: crie na aba Viagens e volte.</td></tr>
 <tr><td>A IA preencheu a data de chegada errada</td><td>Voos noturnos ou com fuso diferente: corrija à mão. A chegada é sempre no horário local do destino.</td></tr>
 <tr><td>A IA preencheu o ano errado</td><td>Comprovante sem ano completo: o painel assume o ano mais próximo. Confira contra a data real da viagem.</td></tr>
