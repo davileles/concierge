@@ -2853,15 +2853,24 @@ window.__concVistos = (function(){
       if (metodo === 'GET' && r.ok && (rota === 'reservas' || rota === 'viagens')) {
         try { r.clone().json().then(function(d){ var l = Array.isArray(d) ? d : (d && d.data); if (Array.isArray(l)) window.__concVistos.notar(rota, l); }).catch(function(){}); } catch(e) {}
       }
-      if (r.status === 401 && tk && !_expirando) {
+      // Sessao vencida (com ou sem cookie, depois que o painel abriu): abre o
+      // login por cima do painel, sem recarregar, para nao perder o formulario
+      // em preenchimento (window.__concSessaoExpirou, no bloco de LOGIN).
+      if (r.status === 401 && !_expirando && window.__concAppIniciado) {
         _expirando = true;
-        document.cookie = 'cdv_conc_sess=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/';
-        alert('Sua sessao expirou. Entre novamente.');
-        location.reload();
+        try {
+          window.__concSessaoExpirou(tk);
+        } catch(e) {
+          document.cookie = 'cdv_conc_sess=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/';
+          alert('Sua sessao expirou. Entre novamente.');
+          location.reload();
+        }
       }
       return r;
     });
   };
+  // Chamada depois do novo login: libera o aviso para a proxima expiracao.
+  window.__concSessaoRenovada = function(){ _expirando = false; };
 })();
 
 // ══════════════════════════════════════════
@@ -12925,6 +12934,28 @@ function logoutConcierge(){
   location.reload();
 }
 
+// Sessao expirou com o painel aberto (chamada pelo wrapper de fetch num 401):
+// mostra o login por cima do painel, sem recarregar, e mantem o que estava
+// preenchido. Depois do codigo, validarCodigoAcesso so esconde o login.
+window.__concSessaoExpirou = function(tokenAntigo){
+  var email = '';
+  try {
+    var parte = String(tokenAntigo || '').split('.')[0].replace(/-/g, '+').replace(/_/g, '/');
+    while (parte.length % 4) parte += '=';
+    var dados = JSON.parse(atob(parte));
+    email = (dados && dados.email) || '';
+  } catch(e) { email = ''; }
+  if (!email) email = _authEmail || '';
+  document.cookie = AUTH_COOKIE + '=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/';
+  window.__concReentrando = true;
+  voltarEtapaEmail();
+  var campo = document.getElementById('login-email');
+  if (email && campo && !campo.value) campo.value = email;
+  _lmsg('login-msg', 'Sua sessão expirou. Entre de novo para continuar: o que você preencheu foi mantido.', 'err');
+  document.getElementById('login-screen').style.display = 'flex';
+  try { campo.focus(); } catch(e) {}
+};
+
 function _lmsg(id, texto, tipo){
   var el = document.getElementById(id);
   el.textContent = texto || '';
@@ -12932,6 +12963,7 @@ function _lmsg(id, texto, tipo){
 }
 
 function iniciarApp(){
+  window.__concAppIniciado = true;
   document.getElementById('login-screen').style.display = 'none';
   loadCfg(function() {
     carregarPerfis().then(syncClientes);
@@ -12981,7 +13013,21 @@ function validarCodigoAcesso(){
   })
   .then(function(r){ return r.json(); })
   .then(function(d){
-    if(d.ok && d.conciergeToken){ _setAuthCookie(d.conciergeToken); iniciarApp(); return; }
+    if(d.ok && d.conciergeToken){
+      _setAuthCookie(d.conciergeToken);
+      if(window.__concReentrando){
+        // Sessao renovada com o painel aberto: so esconde o login (iniciarApp
+        // ressincronizaria as listas e mexeria no formulario em preenchimento).
+        window.__concReentrando = false;
+        document.getElementById('login-screen').style.display = 'none';
+        btn.disabled = false; btn.textContent = 'Entrar';
+        voltarEtapaEmail();
+        if(typeof window.__concSessaoRenovada === 'function') window.__concSessaoRenovada();
+        showToast('Sessão renovada. Pode salvar de novo.', 'ok');
+        return;
+      }
+      iniciarApp(); return;
+    }
     if(d.ok){ _lmsg('login-msg2','Login aceito, mas o servidor nao emitiu a sessao. Tente de novo em instantes.','err'); btn.disabled = false; btn.textContent = 'Entrar'; return; }
     var msgs = { expirado:'Codigo expirado. Solicite outro.', invalido:'Codigo incorreto.', nao_encontrado:'Solicite um novo codigo.', nao_autorizado:'E-mail sem autorizacao de acesso.' };
     _lmsg('login-msg2', msgs[d.motivo] || 'Nao foi possivel validar.', 'err');
