@@ -952,12 +952,19 @@ header.topo{position:sticky;top:0;z-index:150;height:var(--topo-h);display:flex;
         <div class="field"><label>Cia Aérea — Ida</label>
           <select id="f-cia-ida">
             <option value="">Selecione…</option>
-            <option>AA</option><option>Aerolineas Argentinas</option><option>Air Europa</option><option>Air France</option><option>Auric Air</option>
-            <option>Azul</option><option>British Airways</option><option>Coastal Air</option><option>Copa</option>
-            <option>Delta</option><option>EasyJet</option><option>Emirates</option><option>Fly Dubai</option><option>Gol</option>
-            <option>Iberia</option><option>Kenya Airways</option><option>KLM</option><option>Korean Air</option><option>LATAM</option>
-            <option>Lufthansa</option><option>Norwegian</option><option>Qatar Airways</option><option>Royal Air Maroc</option><option>Ryanair</option>
-            <option>Sky</option><option>South African</option><option>TAP</option><option>Turkish Airlines</option><option>United</option>
+            <option>AA</option><option>Aegean Airlines</option><option>Aer Lingus</option><option>Aerolineas Argentinas</option><option>Aeromexico</option>
+            <option>Air Canada</option><option>Air China</option><option>Air Europa</option><option>Air France</option><option>ANA</option>
+            <option>Arajet</option><option>Auric Air</option><option>Austrian</option><option>Avianca</option><option>Azul</option>
+            <option>Boliviana de Aviación</option><option>British Airways</option><option>Brussels Airlines</option><option>Cathay Pacific</option><option>Coastal Air</option>
+            <option>Copa</option><option>Delta</option><option>EasyJet</option><option>Emirates</option><option>Ethiopian</option>
+            <option>Etihad</option><option>Finnair</option><option>Fly Dubai</option><option>Flybondi</option><option>Gol</option>
+            <option>Iberia</option><option>ITA Airways</option><option>Japan Airlines</option><option>JetBlue</option><option>JetSMART</option>
+            <option>Kenya Airways</option><option>KLM</option><option>Korean Air</option><option>LATAM</option><option>LOT</option>
+            <option>Lufthansa</option><option>Norwegian</option><option>Olympic Air</option><option>Qantas</option><option>Qatar Airways</option>
+            <option>Royal Air Maroc</option><option>Ryanair</option><option>SAS</option><option>Singapore Airlines</option><option>Sky</option>
+            <option>South African</option><option>Swiss</option><option>TAAG</option><option>TAP</option><option>Transavia</option>
+            <option>Turkish Airlines</option><option>United</option><option>Virgin Atlantic</option><option>Volotea</option><option>Vueling</option>
+            <option>Wizz Air</option>
           </select>
           <div id="f-cia-ida-extras" class="cia-extras"></div>
           <button type="button" class="btn btn-ghost btn-sm" style="margin-top:6px" onclick="addCiaExtra('ida')">+ Outra companhia</button>
@@ -985,12 +992,19 @@ header.topo{position:sticky;top:0;z-index:150;height:var(--topo-h);display:flex;
         <div class="field"><label>Cia Aérea — Volta</label>
           <select id="f-cia-volta">
             <option value="">Selecione…</option>
-            <option>AA</option><option>Aerolineas Argentinas</option><option>Air Europa</option><option>Air France</option><option>Auric Air</option>
-            <option>Azul</option><option>British Airways</option><option>Coastal Air</option><option>Copa</option>
-            <option>Delta</option><option>EasyJet</option><option>Emirates</option><option>Fly Dubai</option><option>Gol</option>
-            <option>Iberia</option><option>Kenya Airways</option><option>KLM</option><option>Korean Air</option><option>LATAM</option>
-            <option>Lufthansa</option><option>Norwegian</option><option>Qatar Airways</option><option>Royal Air Maroc</option><option>Ryanair</option>
-            <option>Sky</option><option>South African</option><option>TAP</option><option>Turkish Airlines</option><option>United</option>
+            <option>AA</option><option>Aegean Airlines</option><option>Aer Lingus</option><option>Aerolineas Argentinas</option><option>Aeromexico</option>
+            <option>Air Canada</option><option>Air China</option><option>Air Europa</option><option>Air France</option><option>ANA</option>
+            <option>Arajet</option><option>Auric Air</option><option>Austrian</option><option>Avianca</option><option>Azul</option>
+            <option>Boliviana de Aviación</option><option>British Airways</option><option>Brussels Airlines</option><option>Cathay Pacific</option><option>Coastal Air</option>
+            <option>Copa</option><option>Delta</option><option>EasyJet</option><option>Emirates</option><option>Ethiopian</option>
+            <option>Etihad</option><option>Finnair</option><option>Fly Dubai</option><option>Flybondi</option><option>Gol</option>
+            <option>Iberia</option><option>ITA Airways</option><option>Japan Airlines</option><option>JetBlue</option><option>JetSMART</option>
+            <option>Kenya Airways</option><option>KLM</option><option>Korean Air</option><option>LATAM</option><option>LOT</option>
+            <option>Lufthansa</option><option>Norwegian</option><option>Olympic Air</option><option>Qantas</option><option>Qatar Airways</option>
+            <option>Royal Air Maroc</option><option>Ryanair</option><option>SAS</option><option>Singapore Airlines</option><option>Sky</option>
+            <option>South African</option><option>Swiss</option><option>TAAG</option><option>TAP</option><option>Transavia</option>
+            <option>Turkish Airlines</option><option>United</option><option>Virgin Atlantic</option><option>Volotea</option><option>Vueling</option>
+            <option>Wizz Air</option>
           </select>
           <div id="f-cia-volta-extras" class="cia-extras"></div>
           <button type="button" class="btn btn-ghost btn-sm" style="margin-top:6px" onclick="addCiaExtra('volta')">+ Outra companhia</button>
@@ -5140,6 +5154,17 @@ function marcarDataChegadaManual(el) { if (el) el.dataset.auto = ''; }
 // extras. Gravado como texto único "LATAM + American Airlines" em ciaIda/ciaVolta,
 // então PDF, portal, modelos e lembrete-voo.js seguem lendo uma string.
 var CIA_SEP = ' + ';
+// Nomes por extenso que a leitura do comprovante devolve → opção da lista.
+var CIA_APELIDOS = {
+  'american': 'AA', 'american airlines': 'AA',
+  'all nippon airways': 'ANA',
+  'boa': 'Boliviana de Aviación', 'boliviana de aviacion': 'Boliviana de Aviación',
+  'flydubai': 'Fly Dubai',
+  'lot polish airlines': 'LOT',
+  'sas scandinavian airlines': 'SAS', 'scandinavian': 'SAS', 'scandinavian airlines': 'SAS', 'scandinavian airlines system': 'SAS',
+  'swiss international air lines': 'Swiss',
+  'taag angola airlines': 'TAAG'
+};
 function _ciaGarantirOpcao(sel, val) {
   if (!sel || !val) return;
   for (var i = 0; i < sel.options.length; i++) if (sel.options[i].value === val) { sel.value = val; return; }
@@ -5184,9 +5209,17 @@ function aplicarDadosAtivo(d) {
   function ssv(id, val) {
     var el = document.getElementById(id);
     if (!el || !val) return;
+    // Companhia lida do comprovante com o nome por extenso → nome usado na lista.
+    if (String(id).indexOf('f-cia-') === 0) {
+      var apelido = CIA_APELIDOS[String(val).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()];
+      if (apelido) val = apelido;
+    }
+    // 1º o nome exato; só depois "contém" (senão "ANA" casava com "Air Canada").
+    for (var e = 0; e < el.options.length; e++) {
+      if (el.options[e].value.toLowerCase() === val.toLowerCase()) { el.selectedIndex = e; return; }
+    }
     for (var i = 0; i < el.options.length; i++) {
-      if (el.options[i].value.toLowerCase() === val.toLowerCase() ||
-          el.options[i].text.toLowerCase().includes(val.toLowerCase())) {
+      if (el.options[i].value && el.options[i].text.toLowerCase().includes(val.toLowerCase())) {
         el.selectedIndex = i; return;
       }
     }
