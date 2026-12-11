@@ -953,18 +953,26 @@ function mapaCaixa(M, cods, fator, extra, wMin) {
   var w = (x1 - x0) * fator + extra, h = (y1 - y0) * fator + extra, R = 1.3;
   if (w / h < R) w = h * R; else h = w / R;
   if (w < wMin) { w = wMin; h = w / R; }
-  if (w >= 780 || h > 395) return null;
+  if (w >= 780) return null;
+  // Alta demais: encolhe para a altura maxima e so vale se todos os pontos couberem com folga.
+  var encolhida = false;
+  if (h > 395) { h = 395; w = h * R; encolhida = true; if (w >= 780) return null; }
   var cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
   var x = Math.max(0, Math.min(1000 - w, cx - w / 2)), y = Math.max(20, Math.min(430 - h, cy - h / 2));
+  if (encolhida && !(x0 >= x + 8 && x1 <= x + w - 8 && y0 >= y + 8 && y1 <= y + h - 8)) return null;
   return [x, y, w, h];
 }
 var MAPA_ZOOM_MIN = 12; // largura minima (unidades do mapa) da aproximacao na selecao
+// Janela das rotas do cliente (sem selecao); null = rotas espalhadas demais, vale o mundo.
+function mapaJanelaRotas(M) {
+  // so trem/ferry (sem voo): aproxima mais, senao trechos curtos somem sob os pontos
+  var wMin = M.n && !M.n.voo ? 70 : 150;
+  return mapaCaixa(M, Object.keys(M.visitas), 1.3, 30, wMin);
+}
 function mapaJanela(M) {
   var mundo = [0, 28, 1000, 395];
   if (M.modo === 'mundo') return mundo;
-  // so trem/ferry (sem voo): aproxima mais, senao trechos curtos somem sob os pontos
-  var wMin = M.n && !M.n.voo ? 70 : 150;
-  var normal = mapaCaixa(M, Object.keys(M.visitas), 1.3, 30, wMin) || mundo;
+  var normal = mapaJanelaRotas(M) || mundo;
   // Selecao pequena para a janela normal (trem, ferry, voo curto): aproxima nela.
   var sel = M.sel, cods = null;
   if (sel && sel.tipo === 'r' && M.rotas[sel.id]) cods = [M.rotas[sel.id].a, M.rotas[sel.id].b];
@@ -987,6 +995,9 @@ function mapaDesenhar() {
   var j = mapaJanela(M), s = j[2] / Math.max(280, Math.min(svg.clientWidth || 340, 720));
   M.s = s; M.janela = j.map(mapaNum).join(' ');
   svg.setAttribute('viewBox', j.map(mapaNum).join(' '));
+  // Rotas espalhadas pelo mundo todo: nada a aproximar, o botao some.
+  var btnModo = document.getElementById('mapa-btn-modo');
+  if (btnModo) btnModo.style.display = mapaJanelaRotas(M) ? '' : 'none';
   var h = '<path class="mapa-terra" stroke-width="' + mapaNum(s * 0.7) + '" d="' + window.MAPA_MUNDO.d + '"/>';
   M.ordem.forEach(function(k, i){
     var r = M.rotas[k], A = M.m.aeroportos[r.a], B = M.m.aeroportos[r.b], amp = 0;
