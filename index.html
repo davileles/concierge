@@ -3256,6 +3256,7 @@ function syncClientes() {
           tel:           String(c.tel           || '').trim(),
           aparelho:      String(c.aparelho      || '').trim(),
           email:         String(c.email         || '').trim(),
+          emailsExtras:  Array.isArray(c.emailsExtras) ? c.emailsExtras : [],
           cpf:           String(c.cpf           || '').trim(),
           nasc:          String(c.nasc          || '').trim(),
           passaporte:    String(c.passaporte    || '').trim(),
@@ -7045,7 +7046,8 @@ function cancelarEdicaoReserva() {
 function renderClientes() {
   var q = (document.getElementById('cli-search')||{value:''}).value.toLowerCase();
   var list = clientes.filter(function(c){
-    return !q || c.nome.toLowerCase().includes(q) || c.email.toLowerCase().includes(q) || c.cpf.includes(q);
+    return !q || c.nome.toLowerCase().includes(q) || c.email.toLowerCase().includes(q) || c.cpf.includes(q)
+      || (c.emailsExtras || []).some(function(e){ return String(e).toLowerCase().includes(q); });
   });
   list.sort(function(a,b){ return a.nome.localeCompare(b.nome, 'pt-BR'); });
 
@@ -7078,11 +7080,12 @@ function renderClientes() {
       var idEsc = String(c.id || '').split("'").join("\\'");
       var detalhe = editando ? _formEditarCliente(c) : '<div style="display:flex;justify-content:flex-end;margin-bottom:10px">'
         +   '<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();editarCliente(\'' + idEsc + '\')">✏️ Editar dados</button>'
-        +   (c.email ? '<a class="btn btn-ghost btn-sm" style="text-decoration:none;margin-left:8px" target="_blank" rel="noopener" href="portal.html?v=' + Date.now() + '#ver=' + encodeURIComponent(String(c.id || '')) + '" onclick="event.stopPropagation()" title="Abre o portal como este cliente vê (só leitura)">Ver portal do cliente</a>' : '')
+        +   ((c.email || (c.emailsExtras && c.emailsExtras.length)) ? '<a class="btn btn-ghost btn-sm" style="text-decoration:none;margin-left:8px" target="_blank" rel="noopener" href="portal.html?v=' + Date.now() + '#ver=' + encodeURIComponent(String(c.id || '')) + '" onclick="event.stopPropagation()" title="Abre o portal como este cliente vê (só leitura)">Ver portal do cliente</a>' : '')
         + '</div>'
         + '<div class="cli-grid">'
         + cliFieldCopy('CPF', c.cpf) + cliField('Data de Nascimento', fmtDate(c.nasc))
         + cliField('Telefone', c.tel) + cliField('Aparelho', c.aparelho) + cliField('E-mail', c.email)
+        + ((c.emailsExtras && c.emailsExtras.length) ? cliField('E-mails extras (portal)', c.emailsExtras.join(', ')) : '')
         + '</div>'
         + (c.logradouro || c.cep
           ? '<div class="sep" style="margin:12px 0"></div><div style="font-size:10px;font-weight:700;color:var(--muted2);text-transform:uppercase;letter-spacing:.8px;margin-bottom:8px">🏠 Endereço</div><div class="cli-grid">'
@@ -7197,6 +7200,18 @@ function _edLinhaPrograma(pr) {
     + '<button class="btn btn-ghost btn-sm" title="Remover" onclick="this.parentNode.remove()">✕</button>'
     + '</div>';
 }
+// E-mails extras com acesso ao portal do cliente (desde 11/12/2026).
+function _edLinhaEmailExtra(v) {
+  return '<div class="ed-em-row" style="display:grid;grid-template-columns:1fr 32px;gap:6px;margin-bottom:6px">'
+    + '<input type="email" data-k="email" placeholder="email@exemplo.com" value="' + _attr(v || '') + '"/>'
+    + '<button class="btn btn-ghost btn-sm" title="Remover" onclick="this.parentNode.remove()">✕</button>'
+    + '</div>';
+}
+function addLinhaEmailExtra() {
+  var box = document.getElementById('ed-emails-extras');
+  if (!box) return;
+  box.insertAdjacentHTML('beforeend', _edLinhaEmailExtra(''));
+}
 function addLinhaEd(boxId, tipo) {
   var box = document.getElementById(boxId);
   if (!box) return;
@@ -7216,6 +7231,12 @@ function _formEditarCliente(c) {
     +   _edInput('tel', 'Telefone', c.tel)
     +   _edSelect('aparelho', 'Aparelho', c.aparelho, ['', 'Android', 'iPhone'])
     +   _edInput('email', 'E-mail', c.email, 'email')
+    + '</div>'
+    + '<div style="max-width:420px;margin-top:12px">'
+    +   '<div style="font-size:12px;font-weight:600;margin-bottom:2px">E-mails extras com acesso ao portal</div>'
+    +   '<div style="font-size:11px;color:var(--muted);margin-bottom:6px">Quem entrar no portal com um destes e-mails vê o mesmo que o cliente.</div>'
+    +   '<div id="ed-emails-extras">' + (c.emailsExtras || []).map(_edLinhaEmailExtra).join('') + '</div>'
+    +   '<button class="btn btn-ghost btn-sm" onclick="addLinhaEmailExtra()">+ Adicionar e-mail</button>'
     + '</div>'
     + _tituloSecao('🏠 Endereço')
     + '<div style="' + g2 + '">'
@@ -7263,6 +7284,16 @@ function salvarEdicaoCliente(id) {
   if (!nome) { showToast('⚠️ O nome é obrigatório', 'err'); return; }
   var email = v('email');
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { showToast('⚠️ E-mail inválido', 'err'); return; }
+  var extras = [], extraInvalido = '';
+  document.querySelectorAll('#ed-emails-extras .ed-em-row input').forEach(function(inp){
+    var e = String(inp.value || '').trim().toLowerCase();
+    if (!e) return;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) { if (!extraInvalido) extraInvalido = e; return; }
+    if (e === email.toLowerCase() || extras.indexOf(e) !== -1) return;
+    extras.push(e);
+  });
+  if (extraInvalido) { showToast('⚠️ E-mail extra inválido: ' + extraInvalido, 'err'); return; }
+  if (extras.length > 10) { showToast('⚠️ No máximo 10 e-mails extras', 'err'); return; }
 
   var antigo = clientes[idx];
   var nomeAntigo = antigo.nome;
@@ -7276,7 +7307,8 @@ function salvarEdicaoCliente(id) {
     nome: nome, cpf: v('cpf'), nasc: v('nasc'), tel: v('tel'), aparelho: v('aparelho'), email: email,
     cep: v('cep'), logradouro: v('logradouro'), numero: v('numero'), complemento: v('complemento'),
     bairro: v('bairro'), cidade: v('cidade'), estado: v('estado').toUpperCase(),
-    acompanhantes: v('acompanhantes')
+    acompanhantes: v('acompanhantes'),
+    emailsExtras: extras
   });
 
   var itens = [];
