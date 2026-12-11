@@ -275,12 +275,9 @@ svg.ic { width: 1em; height: 1em; flex: none; fill: none; stroke: currentColor; 
 .mapa-ponto-toque { fill: transparent; cursor: pointer; }
 .mapa-rot { fill: var(--on-night); font-family: var(--sans); font-weight: 700; letter-spacing: .04em; paint-order: stroke; stroke: var(--night); stroke-linejoin: round; pointer-events: none; transition: opacity .25s; }
 .mapa-aviao { fill: #fff; stroke: var(--night); paint-order: stroke; stroke-linejoin: round; pointer-events: none; }
-.mapa-seta { fill: var(--gold-cl); stroke: var(--night); paint-order: stroke; stroke-linejoin: round; pointer-events: none; transition: opacity .25s; }
-.mapa-seta.futura { opacity: .8; }
 .mapa-onda { fill: none; stroke: var(--gold-cl); pointer-events: none; }
-.mapa-svg.tem-sel .mapa-arco, .mapa-svg.tem-sel .mapa-seta, .mapa-svg.tem-sel .mapa-ponto, .mapa-svg.tem-sel .mapa-rot { opacity: .22; }
+.mapa-svg.tem-sel .mapa-arco, .mapa-svg.tem-sel .mapa-ponto, .mapa-svg.tem-sel .mapa-rot { opacity: .22; }
 .mapa-svg.tem-sel .mapa-arco.sel { opacity: 1; stroke: #fff; }
-.mapa-svg.tem-sel .mapa-seta.sel { opacity: 1; fill: #fff; }
 .mapa-svg.tem-sel .mapa-ponto.sel, .mapa-svg.tem-sel .mapa-rot.sel { opacity: 1; }
 .mapa-barra { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 8px 14px 12px; font-size: 12px; color: var(--on-night-2); }
 .mapa-leg { display: flex; gap: 14px; align-items: center; }
@@ -924,10 +921,6 @@ function mapaDesenhar() {
     h += '<path class="mapa-arco' + (r.feita ? '' : ' futura') + '" id="mapa-a' + i + '" data-k="' + k + '" stroke-width="' + mapaNum(esp) + '" d="' + d + '"/>'
       + '<path class="mapa-toque" stroke-width="' + mapaNum(s * (r.par ? 12 : 20)) + '" d="' + d + '" onclick="mapaSel(\'r\',\'' + k + '\')"/>';
   });
-  // um aviao parado no meio de cada arco, no sentido do voo (posicionado depois do innerHTML)
-  M.ordem.forEach(function(k, i){
-    h += '<path class="mapa-seta' + (M.rotas[k].feita ? '' : ' futura') + '" id="mapa-s' + i + '" data-k="' + k + '" d="' + MAPA_AVIAO + '" stroke-width="1.4" style="display:none"/>';
-  });
   var cods = Object.keys(M.visitas).sort(function(a, b){ return M.visitas[b] - M.visitas[a]; }), postos = [];
   cods.forEach(function(c){
     var a = M.m.aeroportos[c], p = mapaXY(a.lat, a.lng);
@@ -943,20 +936,12 @@ function mapaDesenhar() {
   h += '<circle class="mapa-onda" id="mapa-onda" r="0" stroke-width="' + mapaNum(s * 1.2) + '" opacity="0"/>'
     + '<path class="mapa-aviao" id="mapa-aviao" d="' + MAPA_AVIAO + '" stroke-width="1.4" opacity="0"/>';
   svg.innerHTML = h;
-  M.ordem.forEach(function(k, i){
-    var el = document.getElementById('mapa-a' + i), seta = document.getElementById('mapa-s' + i);
-    if (!el || !seta || !el.getTotalLength) return;
-    var L = el.getTotalLength();
-    M.rotas[k].curta = (L / s) < 34;
-    seta.setAttribute('transform', mapaPose(el, L / 2, L, s * 0.7));
-  });
   mapaTracejar(true);
   // antes da primeira animacao as rotas ficam escondidas (aparecem ao rolar ate o mapa)
   var semMov = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (!M.animou && !semMov) M.ordem.forEach(function(k, i){
     var el = document.getElementById('mapa-a' + i);
     if (el && el.getTotalLength) { var L = el.getTotalLength(); el.style.strokeDasharray = L + ' ' + L; el.style.strokeDashoffset = L; }
-    var seta = document.getElementById('mapa-s' + i); if (seta) seta.style.display = 'none';
   });
   mapaMarcarSel();
 }
@@ -965,10 +950,7 @@ function mapaTracejar(tudo) {
   var M = _mapa; if (!M) return;
   M.ordem.forEach(function(k, i){
     var el = document.getElementById('mapa-a' + i); if (!el) return;
-    if (tudo) {
-      el.style.strokeDasharray = M.rotas[k].feita ? '' : mapaNum(M.s * 5) + ' ' + mapaNum(M.s * 4.5); el.style.strokeDashoffset = '';
-      var seta = document.getElementById('mapa-s' + i); if (seta) seta.style.display = M.rotas[k].curta ? 'none' : '';
-    }
+    if (tudo) { el.style.strokeDasharray = M.rotas[k].feita ? '' : mapaNum(M.s * 5) + ' ' + mapaNum(M.s * 4.5); el.style.strokeDashoffset = ''; }
   });
 }
 function mapaAnimar(forcar) {
@@ -983,9 +965,8 @@ function mapaAnimar(forcar) {
   var arcos = M.ordem.map(function(k, i){
     var el = document.getElementById('mapa-a' + i), L = el.getTotalLength();
     el.style.strokeDasharray = L + ' ' + L; el.style.strokeDashoffset = L;
-    var seta = document.getElementById('mapa-s' + i); if (seta) seta.style.display = 'none';
     // cada rota tem um sentido so: desenha sempre de a para b
-    return { el: el, L: L, k: k, seta: seta };
+    return { el: el, L: L, k: k };
   });
   var dur = Math.max(170, Math.min(750, 5200 / arcos.length)), i = 0, ini = 0;
   function passo(agora) {
@@ -999,7 +980,6 @@ function mapaAnimar(forcar) {
     if (t >= 1) {
       onda.setAttribute('cx', p.x); onda.setAttribute('cy', p.y);
       if (!M.rotas[a.k].feita) a.el.style.strokeDasharray = mapaNum(M.s * 5) + ' ' + mapaNum(M.s * 4.5), a.el.style.strokeDashoffset = '';
-      if (a.seta && !M.rotas[a.k].curta) a.seta.style.display = '';
       i++; ini = 0;
     } else if (i > 0) {
       onda.setAttribute('r', mapaNum(M.s * (4 + 12 * t))); onda.setAttribute('opacity', mapaNum(.9 * (1 - t)));
@@ -1020,7 +1000,7 @@ function mapaMarcarSel() {
   if (sel && sel.tipo === 'r') { ks[sel.id] = 1; cs[M.rotas[sel.id].a] = 1; cs[M.rotas[sel.id].b] = 1; }
   if (sel && sel.tipo === 'a') { cs[sel.id] = 1; M.ordem.forEach(function(k){ var r = M.rotas[k]; if (r.a === sel.id || r.b === sel.id) { ks[k] = 1; cs[r.a] = 1; cs[r.b] = 1; } }); }
   svg.setAttribute('class', 'mapa-svg' + (sel ? ' tem-sel' : ''));
-  Array.prototype.forEach.call(svg.querySelectorAll('.mapa-arco,.mapa-seta'), function(el){ el.setAttribute('class', el.getAttribute('class').replace(' sel', '') + (ks[el.getAttribute('data-k')] ? ' sel' : '')); });
+  Array.prototype.forEach.call(svg.querySelectorAll('.mapa-arco'), function(el){ el.setAttribute('class', el.getAttribute('class').replace(' sel', '') + (ks[el.getAttribute('data-k')] ? ' sel' : '')); });
   Array.prototype.forEach.call(svg.querySelectorAll('.mapa-ponto,.mapa-rot'), function(el){
     var on = !!cs[el.getAttribute('data-c')];
     el.setAttribute('class', el.getAttribute('class').replace(' sel', '') + (on ? ' sel' : ''));
