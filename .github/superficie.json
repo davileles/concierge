@@ -73,7 +73,8 @@
         "function abrirPdfReserva(",
         "function pdfrEnviar(",
         "function pdfrDoExtraido(",
-        "function removerDadosCartao("
+        "function removerDadosCartao(",
+        "function copiarPreviewPortal("
       ]
     },
     "lembrete-voo.js": {
@@ -144,7 +145,8 @@
         "function toggleViagem(",
         "function viagemHTML(",
         "function mapaDesenhar(",
-        "function mapaPreparar("
+        "function mapaPreparar(",
+        "function gerarPreviewPortal("
       ]
     },
     "extensao/checkin-azul.js": {

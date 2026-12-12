@@ -7050,6 +7050,124 @@ function cancelarEdicaoReserva() {
 }
 
 // ══════════════════════════════════════════
+//  PREVIEW DO PORTAL EM IMAGEM (botão "Copiar preview do portal" na ficha do cliente)
+//  Abre portal.html#ver=<id>&preview=1 num iframe fora da tela (mesma origem, mesma sessão
+//  do painel), espera window.portalPronto e pede window.gerarPreviewPortal() (PNG 1080x1350
+//  desenhado em canvas). A cópia é pedida já no clique (gesto do usuário) com ClipboardItem
+//  recebendo a Promise do PNG — é o que o Safari exige.
+// ══════════════════════════════════════════
+var _pvpEstado = null;
+function copiarPreviewPortal(id) {
+  _pvpFechar();
+  var c = clientes.find(function(x){ return String(x.id) === String(id); });
+  var est = { id: String(id || ''), primeiro: c ? toTitleCase(String(c.nome || '')).split(' ')[0] : '', blob: null, url: '', iframe: null, fechado: false };
+  _pvpEstado = est;
+
+  var fr = document.createElement('iframe');
+  fr.setAttribute('aria-hidden', 'true'); fr.tabIndex = -1; fr.title = 'Preview do portal';
+  fr.style.cssText = 'position:fixed;left:-10000px;top:0;width:430px;height:2000px;border:0;opacity:0;pointer-events:none';
+  est.iframe = fr;
+  var blobPromise = new Promise(function(ok, erro){
+    var t = setTimeout(function(){ erro(new Error('O portal demorou mais de 25 s para responder. Tente de novo.')); }, 25000);
+    fr.addEventListener('load', function(){
+      var w = null;
+      try { w = fr.contentWindow; } catch (e) { w = null; }
+      if (!w || !w.portalPronto || typeof w.gerarPreviewPortal !== 'function') {
+        clearTimeout(t); erro(new Error('O portal não carregou direito. Recarregue o painel e tente de novo.')); return;
+      }
+      w.portalPronto
+        .then(function(){ return w.gerarPreviewPortal(); })
+        .then(function(b){ clearTimeout(t); ok(b); }, function(e){ clearTimeout(t); erro(new Error((e && e.message) || 'Não foi possível gerar a imagem do portal.')); });
+    });
+  });
+  fr.src = 'portal.html?v=' + Date.now() + '#ver=' + encodeURIComponent(est.id) + '&preview=1';
+  document.body.appendChild(fr);
+
+  // Ainda dentro do clique: pede a cópia com a Promise da imagem.
+  var copia = Promise.resolve(false);
+  if (navigator.clipboard && navigator.clipboard.write && window.ClipboardItem) {
+    try {
+      copia = navigator.clipboard.write([new ClipboardItem({ 'image/png': blobPromise })])
+        .then(function(){ return true; }, function(e){ console.warn('preview do portal: cópia automática falhou', e); return false; });
+    } catch (e) { copia = Promise.resolve(false); }
+  }
+
+  var ov = document.createElement('div');
+  ov.className = 'modal-overlay open'; ov.id = 'modal-preview-portal';
+  ov.onclick = function(ev){ if (ev.target === ov) _pvpFechar(); };
+  ov.innerHTML = '<div class="modal" style="max-width:460px">'
+    + '<div class="modal-header"><span class="modal-title">🖼 Preview do portal' + (est.primeiro ? ' · ' + escHtml(est.primeiro) : '') + '</span>'
+    + '<button class="modal-close" onclick="_pvpFechar()">×</button></div>'
+    + '<div id="pvp-corpo"><div style="text-align:center;padding:28px 0;font-size:13px;color:var(--muted)">⏳ Gerando a imagem do portal…</div></div>'
+    + '</div>';
+  document.body.appendChild(ov);
+
+  blobPromise.then(function(b){
+    if (est.fechado) return;
+    est.blob = b; est.url = URL.createObjectURL(b);
+    return copia.then(function(ok){ if (!est.fechado) _pvpRender(ok); });
+  }).catch(function(e){
+    if (est.fechado) return;
+    var corpo = document.getElementById('pvp-corpo');
+    if (corpo) corpo.innerHTML = '<div style="font-size:13px;color:var(--accent);line-height:1.5;margin-bottom:16px">❌ ' + escHtml((e && e.message) || 'Não foi possível gerar a imagem do portal.') + '</div>'
+      + '<div class="btn-row"><button class="btn btn-ghost btn-sm" onclick="_pvpFechar()">Fechar</button></div>';
+  });
+}
+function _pvpRender(copiou) {
+  var est = _pvpEstado, corpo = document.getElementById('pvp-corpo');
+  if (!est || !corpo) return;
+  corpo.innerHTML = '<img src="' + est.url + '" alt="Preview do portal do cliente" style="display:block;width:100%;max-width:360px;margin:0 auto 14px;border-radius:10px;border:1px solid var(--border)">'
+    + '<div id="pvp-aviso" style="font-size:13px;font-weight:700;text-align:center;margin-bottom:14px"></div>'
+    + '<div class="btn-row" style="flex-wrap:wrap;justify-content:center">'
+    +   '<button class="btn btn-accent btn-sm" onclick="_pvpCopiarImagem()">📋 Copiar imagem</button>'
+    +   '<button class="btn btn-ghost btn-sm" onclick="_pvpBaixar()">📥 Baixar imagem</button>'
+    +   '<button class="btn btn-ghost btn-sm" onclick="_pvpCopiarTexto()">🔗 Copiar texto com link</button>'
+    +   '<button class="btn btn-ghost btn-sm" onclick="_pvpFechar()">Fechar</button>'
+    + '</div>';
+  _pvpAviso(copiou);
+}
+function _pvpAviso(copiou) {
+  var el = document.getElementById('pvp-aviso'); if (!el) return;
+  el.textContent = copiou ? 'Imagem copiada — é só colar no grupo do WhatsApp' : 'Não deu para copiar automaticamente; use Baixar imagem';
+  el.style.color = copiou ? 'var(--green)' : 'var(--yellow)';
+}
+function _pvpCopiarImagem() {
+  var est = _pvpEstado; if (!est || !est.blob) return;
+  if (!(navigator.clipboard && navigator.clipboard.write && window.ClipboardItem)) { _pvpAviso(false); return; }
+  try {
+    navigator.clipboard.write([new ClipboardItem({ 'image/png': est.blob })])
+      .then(function(){ _pvpAviso(true); showToast('📋 Imagem copiada', 'ok'); }, function(){ _pvpAviso(false); });
+  } catch (e) { _pvpAviso(false); }
+}
+function _pvpBaixar() {
+  var est = _pvpEstado; if (!est || !est.url) return;
+  var base = (est.primeiro || est.id || 'cliente').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'cliente';
+  var a = document.createElement('a');
+  a.href = est.url; a.download = 'portal-' + base + '.png';
+  document.body.appendChild(a); a.click(); a.remove();
+}
+function _pvpCopiarTexto() {
+  var est = _pvpEstado; if (!est) return;
+  var txt = 'Olá' + (est.primeiro ? ', ' + est.primeiro : '') + '! 👋\n\n'
+    + '📲 Acompanhe seus resultados, o progresso e todas as reservas feitas neste link:\n'
+    + 'https://concierge.clubedoviajante.com.br/portal.html\n\n'
+    + 'É só entrar com o seu e-mail cadastrado.';
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(txt).then(function(){ showToast('📋 Texto copiado', 'ok'); }, function(){ prompt('Copie o texto:', txt); });
+  } else { prompt('Copie o texto:', txt); }
+}
+function _pvpFechar() {
+  var est = _pvpEstado;
+  _pvpEstado = null;
+  var ov = document.getElementById('modal-preview-portal');
+  if (ov) ov.remove();
+  if (!est) return;
+  est.fechado = true;
+  if (est.iframe && est.iframe.parentNode) est.iframe.parentNode.removeChild(est.iframe);
+  if (est.url) { URL.revokeObjectURL(est.url); est.url = ''; }
+}
+
+// ══════════════════════════════════════════
 //  RENDER CLIENTES
 // ══════════════════════════════════════════
 function renderClientes() {
@@ -7089,7 +7207,8 @@ function renderClientes() {
       var idEsc = String(c.id || '').split("'").join("\\'");
       var detalhe = editando ? _formEditarCliente(c) : '<div style="display:flex;justify-content:flex-end;margin-bottom:10px">'
         +   '<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();editarCliente(\'' + idEsc + '\')">✏️ Editar dados</button>'
-        +   ((c.email || (c.emailsExtras && c.emailsExtras.length)) ? '<a class="btn btn-ghost btn-sm" style="text-decoration:none;margin-left:8px" target="_blank" rel="noopener" href="portal.html?v=' + Date.now() + '#ver=' + encodeURIComponent(String(c.id || '')) + '" onclick="event.stopPropagation()" title="Abre o portal como este cliente vê (só leitura)">Ver portal do cliente</a>' : '')
+        +   ((c.email || (c.emailsExtras && c.emailsExtras.length)) ? '<a class="btn btn-ghost btn-sm" style="text-decoration:none;margin-left:8px" target="_blank" rel="noopener" href="portal.html?v=' + Date.now() + '#ver=' + encodeURIComponent(String(c.id || '')) + '" onclick="event.stopPropagation()" title="Abre o portal como este cliente vê (só leitura)">Ver portal do cliente</a>'
+          + '<button class="btn btn-ghost btn-sm" style="margin-left:8px" onclick="event.stopPropagation();copiarPreviewPortal(\'' + idEsc + '\')" title="Gera uma imagem do portal para mandar no grupo do cliente">🖼 Copiar preview do portal</button>' : '')
         + '</div>'
         + '<div class="cli-grid">'
         + cliFieldCopy('CPF', c.cpf) + cliField('Data de Nascimento', fmtDate(c.nasc))

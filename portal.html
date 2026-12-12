@@ -929,7 +929,7 @@ function mapaHTML(M) {
       + '<span><i class="neu"></i>já feitos</span><span><i class="fut neu"></i>próximos</span>'
     : '<span><i></i>já voados</span><span><i class="fut"></i>próximos</span>';
   return '<section class="secao" id="secao-mapa"><div class="secao-topo"><div class="sobrelinha">Seu mapa</div>'
-    + '<h2 class="secao-titulo">' + (outros ? 'Por onde você viaja' : 'Por onde você voa') + '</h2>'
+    + '<h2 class="secao-titulo">Por onde você viaja</h2>'
     + '<p class="secao-desc">' + (outros ? 'Toque em uma rota ou em uma cidade para ver os trechos.' : 'Toque em uma rota ou em uma cidade para ver os voos.') + '</p></div>'
     + '<div class="mapa-card fade-in"><div class="mapa-stats">'
     + primeiro + st(M.nCidades, M.nCidades === 1 ? 'cidade' : 'cidades')
@@ -1207,7 +1207,10 @@ function mapaDetalhe() {
 }
 function mapaIniciar() {
   var svg = document.getElementById('mapa-svg'); if (!_mapa || !svg) return;
+  // modo preview (iframe invisivel do painel): desenha direto no estado final, sem animacao
+  if (_previewModo) _mapa.animou = true;
   mapaDesenhar();
+  if (_previewModo) return;
   if ('IntersectionObserver' in window) {
     var io = new IntersectionObserver(function(es){
       if (es.some(function(e){ return e.isIntersecting; })) { io.disconnect(); mapaAnimar(false); }
@@ -1328,7 +1331,8 @@ function mostrarPortal(d) {
   var pw = document.getElementById('portal-wrap');
   pw.style.display = 'block';
   pw.classList.add('fade-in');
-  renderPortal();
+  try { renderPortal(); } catch (e) { if (_portalProntoErro) _portalProntoErro(e); throw e; }
+  if (_portalProntoOk) _portalProntoOk(true);
 }
 
 // ══════════════════════════════════════════
@@ -1345,6 +1349,7 @@ function carregarVisaoEquipe(id) {
   var m = document.cookie.match(/(?:^|; )cdv_conc_sess=([^;]*)/);
   var tk = m ? decodeURIComponent(m[1]) : '';
   var falha = function(msg){
+    if (_portalProntoErro) _portalProntoErro(new Error(msg));
     _mostrarEtapa('email');
     document.getElementById('login-error').textContent = msg;
   };
@@ -1378,6 +1383,261 @@ function sair() {
   document.getElementById('login-error').textContent = '';
   _mostrarEtapa('email');
 }
+
+// ══════════════════════════════════════════
+//  PREVIEW EM IMAGEM: gerarPreviewPortal() desenha num canvas 1080x1350 (PNG)
+//  o topo do portal ja renderizado (saudacao, economia, numeros) e o mapa de rotas,
+//  para a equipe mandar no grupo do cliente. Usado pelo painel (copiarPreviewPortal)
+//  num iframe invisivel com portal.html#ver=<id>&preview=1: nesse modo o mapa nao anima.
+//  window.portalPronto resolve quando mostrarPortal termina (ou rejeita com o erro da visao da equipe).
+// ══════════════════════════════════════════
+var _previewModo = /(?:^#|&)preview=1(?:&|$)/.test(location.hash || '');
+var _portalProntoOk = null, _portalProntoErro = null;
+window.portalPronto = new Promise(function(ok, erro){ _portalProntoOk = ok; _portalProntoErro = erro; });
+window.portalPronto.catch(function(){}); // sem quem espere, a rejeicao nao vira erro no console
+var PV_SERIF = '"Instrument Serif", Georgia, "Times New Roman", serif';
+var PV_SANS = 'Manrope, "Helvetica Neue", Arial, sans-serif';
+var PV_COR = { night: '#12151f', night2: '#1c2130', gold: '#C8A45C', goldCl: '#E3C589', on: '#F4EFE7', on2: 'rgba(244,239,231,.62)', linha: 'rgba(244,239,231,.16)' };
+
+function _previewFontes() {
+  if (!document.fonts) return Promise.resolve();
+  var cargas = ['400 80px "Instrument Serif"', 'italic 400 80px "Instrument Serif"', '400 30px Manrope', '600 30px Manrope', '700 30px Manrope'].map(function(f){
+    try { return document.fonts.load(f).catch(function(){}); } catch (e) { return Promise.resolve(); }
+  });
+  var tudo = Promise.all(cargas).then(function(){ return document.fonts.ready; });
+  return Promise.race([tudo, new Promise(function(ok){ setTimeout(ok, 4000); })]).catch(function(){});
+}
+// Texto com espacamento entre letras (letter-spacing do canvas nao existe em todo navegador).
+function _pvTexto(ctx, txt, x, y, esp) {
+  if (!esp) { ctx.fillText(txt, x, y); return ctx.measureText(txt).width; }
+  var cx = x, chs = Array.from(txt);
+  chs.forEach(function(ch){ ctx.fillText(ch, cx, y); cx += ctx.measureText(ch).width + esp; });
+  return cx - x - esp;
+}
+function _pvLargura(ctx, txt, esp) {
+  if (!esp) return ctx.measureText(txt).width;
+  var w = 0, chs = Array.from(txt);
+  chs.forEach(function(ch){ w += ctx.measureText(ch).width + esp; });
+  return w - esp;
+}
+function _pvLinha(ctx, x0, y, x1) { ctx.fillStyle = PV_COR.linha; ctx.fillRect(x0, Math.round(y), x1 - x0, 2); }
+
+// Clona o #mapa-svg no estado final (sem animacao, sem selecao, sem elementos de toque) com os
+// estilos computados copiados para atributos: imagem SVG carregada por <img> nao ve o CSS da pagina.
+function _previewSvgMapa() {
+  var M = _mapa, svg = document.getElementById('mapa-svg');
+  if (!M || !svg) return null;
+  var selAnt = M.sel, modoAnt = M.modo;
+  M.anim++; M.animou = true; M.sel = null; M.modo = 'rotas';
+  mapaDesenhar(); // estado final: voados cheios, proximos tracejados, sem tem-sel
+  var vb = (svg.getAttribute('viewBox') || '').split(/[\s,]+/).map(Number);
+  var clone = svg.cloneNode(true);
+  var orig = svg.querySelectorAll('*'), cop = clone.querySelectorAll('*'), remover = [];
+  var PROPS = ['fill', 'stroke', 'stroke-width', 'stroke-dasharray', 'stroke-dashoffset', 'stroke-linecap', 'stroke-linejoin', 'opacity', 'paint-order', 'display'];
+  var FONTE = ['font-family', 'font-weight', 'font-size', 'letter-spacing'];
+  for (var i = 0; i < orig.length; i++) {
+    var o = orig[i], c = cop[i], cls = o.getAttribute('class') || '', cs = getComputedStyle(o);
+    if (/\bmapa-(toque|ponto-toque|onda|aviao)\b/.test(cls) || cs.display === 'none') { remover.push(c); continue; }
+    PROPS.concat(o.tagName.toLowerCase() === 'text' ? FONTE : []).forEach(function(p){
+      var v = cs.getPropertyValue(p);
+      if (!v) return;
+      if (p === 'font-family') v = v + ', Arial, sans-serif';
+      c.setAttribute(p, v);
+    });
+    c.removeAttribute('style'); c.removeAttribute('onclick'); c.removeAttribute('class');
+  }
+  remover.forEach(function(el){ if (el.parentNode) el.parentNode.removeChild(el); });
+  clone.removeAttribute('class'); clone.removeAttribute('style'); clone.removeAttribute('id');
+  clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+  if (selAnt || modoAnt !== 'rotas') { M.sel = selAnt; M.modo = modoAnt; mapaDesenhar(); }
+  if (vb.length !== 4 || !(vb[2] > 0) || !(vb[3] > 0)) return null;
+  return { el: clone, vb: vb };
+}
+// Ajusta a janela do mapa a proporcao da caixa (alarga para os lados ou para cima/baixo, dentro do mundo),
+// rasteriza em 2x e devolve { img, w, h } com o tamanho de desenho dentro da caixa.
+function _previewMapaImg(caixaW, caixaH) {
+  var s = _previewSvgMapa();
+  if (!s || caixaW < 50 || caixaH < 50) return Promise.resolve(null);
+  var x = s.vb[0], y = s.vb[1], w = s.vb[2], h = s.vb[3], alvo = caixaW / caixaH;
+  if (w / h < alvo) {
+    var nw = Math.min(1000, h * alvo), cx = x + w / 2;
+    x = Math.max(0, Math.min(1000 - nw, cx - nw / 2)); w = nw;
+  } else if (w / h > alvo) {
+    var nh = Math.min(500, w / alvo), cy = y + h / 2;
+    y = Math.max(0, Math.min(500 - nh, cy - nh / 2)); h = nh;
+  }
+  var dw = caixaW, dh = caixaW * h / w;
+  if (dh > caixaH) { dh = caixaH; dw = caixaH * w / h; }
+  s.el.setAttribute('viewBox', [x, y, w, h].map(function(n){ return Math.round(n * 1000) / 1000; }).join(' '));
+  s.el.setAttribute('width', Math.round(dw * 2));
+  s.el.setAttribute('height', Math.round(dh * 2));
+  var xml = new XMLSerializer().serializeToString(s.el);
+  return new Promise(function(ok){
+    var url = URL.createObjectURL(new Blob([xml], { type: 'image/svg+xml;charset=utf-8' }));
+    var img = new Image();
+    img.onload = function(){ URL.revokeObjectURL(url); ok({ img: img, w: dw, h: dh }); };
+    img.onerror = function(){ URL.revokeObjectURL(url); console.warn('preview: mapa nao carregou como imagem'); ok(null); };
+    img.src = url;
+  });
+}
+
+function gerarPreviewPortal() {
+  if (!_dados) return Promise.reject(new Error('O portal ainda não foi carregado.'));
+  return _previewFontes().then(_previewDesenhar);
+}
+
+function _previewDesenhar() {
+  var W = 1080, H = 1350, MX = 64, LW = W - 2 * MX, C = PV_COR;
+  var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  var ctx = cv.getContext('2d');
+  ctx.textBaseline = 'alphabetic';
+
+  var cli = (_dados.clientes && _dados.clientes[0]) || {};
+  var nome = toTitleCase(String(cli.nome || '')).split(' ')[0] || '';
+  var rs = _dados.resumo || null, temEco = !!(rs && rs.economiaTotal > 0);
+  var ecoSub = temEco ? (document.getElementById('eco-sub').textContent || '') : '';
+  function txtId(id) { var el = document.getElementById(id); return el ? String(el.textContent || '').trim() : '0'; }
+  var stats = [[txtId('stat-viagens'), 'Viagens'], [txtId('stat-reservas'), 'Reservas']];
+  if (txtId('stat-roteiros') !== '0') stats.push([txtId('stat-roteiros'), 'Roteiros']);
+  var mapaStats = Array.prototype.map.call(document.querySelectorAll('#secao-mapa .mapa-stat'), function(el){
+    var b = el.querySelector('b'), sp = el.querySelector('span');
+    return [b ? b.textContent : '', sp ? sp.textContent : ''];
+  });
+  var temMapa = !!(_mapa && document.getElementById('mapa-svg'));
+
+  // Blocos do topo: { h, d(y) } com y = topo do bloco.
+  var blocos = [];
+  blocos.push({ h: 24, d: function(y){
+    ctx.font = '600 21px ' + PV_SANS; ctx.fillStyle = C.gold;
+    _pvTexto(ctx, 'TRAVEL CONCIERGE · PORTAL DO VIAJANTE', MX, y + 20, 4.2);
+  } });
+  // Saudacao: "Ola, " + nome em italico dourado (como no hero)
+  var tamNome = 96;
+  function largNome(t) {
+    ctx.font = '400 ' + t + 'px ' + PV_SERIF; var a = ctx.measureText(nome ? 'Olá, ' : 'Olá').width;
+    ctx.font = 'italic 400 ' + t + 'px ' + PV_SERIF; return a + (nome ? ctx.measureText(nome).width : 0);
+  }
+  while (tamNome > 48 && largNome(tamNome) > LW) tamNome -= 4;
+  blocos.push({ gap: 24, h: Math.round(tamNome * 0.98), d: function(y){
+    var base = y + tamNome * 0.76;
+    ctx.font = '400 ' + tamNome + 'px ' + PV_SERIF; ctx.fillStyle = C.on;
+    var ini = nome ? 'Olá, ' : 'Olá';
+    ctx.fillText(ini, MX, base);
+    if (nome) {
+      var x = MX + ctx.measureText(ini).width;
+      ctx.font = 'italic 400 ' + tamNome + 'px ' + PV_SERIF; ctx.fillStyle = C.goldCl;
+      ctx.fillText(nome, x, base);
+    }
+  } });
+  if (temEco) {
+    var valor = fmtBRL(rs.economiaTotal), tamVal = 128;
+    var largVal = function(t) {
+      ctx.font = '400 ' + Math.round(t * 0.42) + 'px ' + PV_SERIF; var a = ctx.measureText('R$').width + t * 0.12;
+      ctx.font = '400 ' + t + 'px ' + PV_SERIF; return a + ctx.measureText(valor).width;
+    };
+    while (tamVal > 56 && largVal(tamVal) > LW) tamVal -= 4;
+    var altVal = Math.round(tamVal * 0.74);
+    blocos.push({ gap: 38, h: 52 + altVal + 22 + (ecoSub ? 38 : 0), d: function(y){
+      _pvLinha(ctx, MX, y, W - MX);
+      ctx.font = '600 21px ' + PV_SANS; ctx.fillStyle = C.gold;
+      _pvTexto(ctx, 'ECONOMIA NAS SUAS VIAGENS', MX, y + 52, 4.2);
+      var base = y + 52 + 22 + altVal;
+      var tamRS = Math.round(tamVal * 0.42);
+      ctx.font = '400 ' + tamRS + 'px ' + PV_SERIF; ctx.fillStyle = C.gold;
+      ctx.fillText('R$', MX, base - tamVal * 0.30);
+      var x = MX + ctx.measureText('R$').width + tamVal * 0.12;
+      ctx.font = '400 ' + tamVal + 'px ' + PV_SERIF; ctx.fillStyle = C.goldCl;
+      ctx.fillText(valor, x, base);
+      if (ecoSub) {
+        ctx.font = '400 27px ' + PV_SANS; ctx.fillStyle = C.on2;
+        ctx.fillText(ecoSub, MX, base + 44);
+      }
+    } });
+  }
+  blocos.push({ gap: 34, h: 124, d: function(y){
+    _pvLinha(ctx, MX, y, W - MX);
+    var cw = LW / stats.length;
+    stats.forEach(function(s, i){
+      var x = MX + i * cw + (i ? 30 : 0);
+      if (i) { ctx.fillStyle = C.linha; ctx.fillRect(Math.round(MX + i * cw), y, 2, 124); }
+      ctx.font = '400 66px ' + PV_SERIF; ctx.fillStyle = C.on;
+      ctx.fillText(s[0], x, y + 30 + 50);
+      ctx.font = '600 19px ' + PV_SANS; ctx.fillStyle = C.on2;
+      _pvTexto(ctx, s[1].toUpperCase(), x, y + 30 + 50 + 36, 3.2);
+    });
+  } });
+
+  var altTopo = 0;
+  blocos.forEach(function(b, i){ altTopo += (i ? (b.gap || 0) : 0) + b.h; });
+  var FOOT_H = 100;
+  function rodape(y) {
+    _pvLinha(ctx, MX, y, W - MX);
+    ctx.font = '600 20px ' + PV_SANS; ctx.fillStyle = C.on2;
+    _pvTexto(ctx, 'ACESSE SEU PORTAL', MX, y + 44, 4);
+    var url = 'concierge.clubedoviajante.com.br/portal.html', t = 36;
+    ctx.font = '600 ' + t + 'px ' + PV_SANS;
+    while (t > 20 && ctx.measureText(url).width > LW) { t -= 2; ctx.font = '600 ' + t + 'px ' + PV_SANS; }
+    ctx.fillStyle = C.goldCl;
+    ctx.fillText(url, MX, y + 44 + 48);
+  }
+  function topo(y0) {
+    var y = y0;
+    blocos.forEach(function(b, i){ if (i) y += b.gap || 0; b.d(y); y += b.h; });
+    return y;
+  }
+  function fundo() {
+    var g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, C.night); g.addColorStop(1, C.night2);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    var rg = ctx.createRadialGradient(W * 0.88, 0, 0, W * 0.88, 0, W * 0.75);
+    rg.addColorStop(0, 'rgba(200,164,92,.16)'); rg.addColorStop(1, 'rgba(200,164,92,0)');
+    ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
+  }
+  function png() {
+    return new Promise(function(ok, erro){
+      cv.toBlob(function(b){ if (b) ok(b); else erro(new Error('Não foi possível gerar a imagem.')); }, 'image/png');
+    });
+  }
+
+  var Y0 = 70, footY = H - 60 - FOOT_H;
+  var linhaMapaY = Y0 + altTopo + 40, mapaTopo = linhaMapaY + (mapaStats.length ? 42 : 0);
+  var caixaH = footY - 36 - mapaTopo;
+  var promMapa = temMapa ? _previewMapaImg(LW, caixaH) : Promise.resolve(null);
+  return promMapa.then(function(m){
+    fundo();
+    if (!m) {
+      // Sem mapa: topo e rodape centralizados na altura
+      var tot = altTopo + 90 + FOOT_H, y0 = Math.max(60, Math.round((H - tot) / 2));
+      var fim = topo(y0);
+      rodape(fim + 90);
+      return png();
+    }
+    topo(Y0);
+    if (mapaStats.length) {
+      // "12 voos · 8 cidades · 3 paises · 34.567 km", numeros em dourado
+      var tam = 26, partes = [];
+      mapaStats.forEach(function(s, i){ if (i) partes.push(['  ·  ', C.on2, '400']); partes.push([s[0], C.goldCl, '700']); partes.push([' ' + s[1], C.on2, '500']); });
+      var larg = function() { return partes.reduce(function(a, p){ ctx.font = p[2] + ' ' + tam + 'px ' + PV_SANS; return a + ctx.measureText(p[0]).width; }, 0); };
+      while (tam > 16 && larg() > LW) tam -= 1;
+      var x = MX;
+      partes.forEach(function(p){ ctx.font = p[2] + ' ' + tam + 'px ' + PV_SANS; ctx.fillStyle = p[1]; ctx.fillText(p[0], x, linhaMapaY + 24); x += ctx.measureText(p[0]).width; });
+    }
+    // Cartao do mapa, centralizado na caixa
+    var mx = MX + (LW - m.w) / 2, my = mapaTopo + Math.max(0, (caixaH - m.h) / 2), r = 22;
+    ctx.save();
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(mx, my, m.w, m.h, r); else ctx.rect(mx, my, m.w, m.h);
+    ctx.fillStyle = C.night; ctx.fill();
+    ctx.clip();
+    ctx.drawImage(m.img, mx, my, m.w, m.h);
+    ctx.restore();
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(mx + 1, my + 1, m.w - 2, m.h - 2, r); else ctx.rect(mx + 1, my + 1, m.w - 2, m.h - 2);
+    ctx.strokeStyle = C.linha; ctx.lineWidth = 2; ctx.stroke();
+    rodape(footY);
+    return png();
+  });
+}
+window.gerarPreviewPortal = gerarPreviewPortal;
 
 if (_idVisaoEquipe()) carregarVisaoEquipe(_idVisaoEquipe());
 else if (_tokenPortal()) carregarPortal();
