@@ -13995,7 +13995,8 @@ async function rgPublicar() {
 
 function rgGerarHTML(data) {
   // função no replace: evita que "$&" ou "$'" dentro do texto do roteiro sejam interpretados
-  var json = 'const ROTEIRO_DATA = '+JSON.stringify(data)+';';
+  // "</" vira "<\/" para um texto do roteiro com "<\/script>" não fechar o <script> da página
+  var json = 'const ROTEIRO_DATA = '+JSON.stringify(data).replace(/<\//g, '<\\/').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')+';';
   return rgGetTemplate().replace('// __ROTEIRO_DATA_PLACEHOLDER__', function(){ return json; });
 }
 
