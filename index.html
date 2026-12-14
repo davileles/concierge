@@ -5954,6 +5954,40 @@ function tituloEtapaDaReserva(r) {
   return r.passeioNome || r.locadora || '';
 }
 
+// Data da reserva fora do período da viagem (14/12/2026: duas reservas do voo CPH→AMS foram
+// salvas com o ano 2021 e não entraram no roteiro). Devolve true para seguir com o salvamento.
+function _confirmarDatasNaViagem(res, viagemId) {
+  var FOLGA = 3;
+  var iso = function(s){ s = String(s || '').trim().slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : ''; };
+  var dia = function(s){ return Date.parse(s + 'T12:00:00Z') / 86400000; };
+  var br = function(s){ return s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4); };
+  var lista = [];
+  if (viagemId) lista = (viagens || []).filter(function(v){ return v && v.id === viagemId; });
+  else if (res && res.id && window._viagemAssocTocada !== true) lista = (viagens || []).filter(function(v){  // edição: viagem já ligada
+    return v && (v.atividades || []).some(function(a){ return a && a.reservaId === res.id; });
+  });
+  var datas = ['dataIda', 'dataVolta', 'checkin', 'retData', 'dataPasseio', 'seguroInicio']
+    .map(function(k){ return iso(res && res[k]); }).filter(Boolean);
+  var linhas = [];
+  lista.forEach(function(v){
+    var ini = iso(v.inicio), fim = iso(v.fim);
+    if (!ini || !fim) return;
+    var dentro = function(s){ return dia(s) >= dia(ini) - FOLGA && dia(s) <= dia(fim) + FOLGA; };
+    datas.forEach(function(d){
+      if (dentro(d)) return;
+      var l = 'A data ' + br(d) + ' está fora do período da viagem ' + (v.nome || v.id) + ' (' + br(ini).slice(0, 5) + ' a ' + br(fim).slice(0, 5) + ').';
+      var anos = [ini.slice(0, 4), fim.slice(0, 4)].filter(function(a, i, arr){ return arr.indexOf(a) === i && a !== d.slice(0, 4); });
+      for (var i = 0; i < anos.length; i++) {
+        var alt = anos[i] + d.slice(4);
+        if (iso(alt) && dentro(alt)) { l += ' O ano certo não seria ' + anos[i] + ' (' + br(alt) + ')?'; break; }
+      }
+      if (linhas.indexOf(l) === -1) linhas.push(l);
+    });
+  });
+  if (!linhas.length) return true;
+  return confirm('⚠️ ' + linhas.join('\n\n') + '\n\nSalvar mesmo assim?');
+}
+
 function salvarReserva(cb) {
   // cb(ok) — opcional. Usado pelo botao "Salvar e Enviar" da secao de mensagem
   // embutida no formulario, que so dispara o WhatsApp apos a reserva ser salva.
@@ -6057,6 +6091,8 @@ function salvarReserva(cb) {
       if (k.indexOf('enviado_') === 0 && !(k in res)) res[k] = _editOrig[k];
     });
   }
+  // Data fora do período da viagem ligada: confirma antes de salvar (cancelar não salva nem limpa o formulário)
+  if (!_confirmarDatasNaViagem(res, getVal('f-viagem-assoc'))) { _cb(false); return; }
 
   window._reservaEditandoId = null;
   window._reservaEditandoOriginal = null;
