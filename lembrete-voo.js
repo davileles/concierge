@@ -423,10 +423,13 @@ function calcularEconomiaPacote(r) {
 }
 
 // Desconto de uma reserva em dinheiro: valor normal (sem o beneficio) − valor pago (igual ao painel).
+// Valor pago vazio = nao informado (sem desconto); valor pago 0 informado conta (ex.: reserva paga com voucher).
 function descontoDinheiro(r) {
   const normal = parseValorBR(r.valorNormal);
-  const pago   = parseValorBR(r.tipoEmissao === 'dinheiro_acumulo' ? r.valorAcumulo : r.valorDinheiro);
-  if (!normal || !pago || normal <= pago) return { valor: 0, normal: 0, pago: 0 };
+  const bruto  = r.tipoEmissao === 'dinheiro_acumulo' ? r.valorAcumulo : r.valorDinheiro;
+  const informado = String(bruto == null ? '' : bruto).trim() !== '';
+  const pago   = parseValorBR(bruto) || 0;
+  if (!normal || !informado || normal <= pago) return { valor: 0, normal: 0, pago: 0 };
   return { valor: normal - pago, normal, pago };
 }
 
