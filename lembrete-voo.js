@@ -366,7 +366,8 @@ const VALORES_PONTOS_PADRAO = {
   'Livelo':           30,
   'Privilege Club':   60.90,
   'Smiles':           16,
-  'SUMA':             80
+  'SUMA':             80,
+  'TAP Miles&Go':     40
 };
 let CFG_PONTOS = {}; // preenchido no main() a partir de cfg.json
 
