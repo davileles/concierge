@@ -13477,9 +13477,9 @@ async function rgExternoImportar(reimportar) {
   if (!slug) return msg('⚠️ Link inválido. Use o endereço de roteiros.clubedoviajante.com.br ou o nome da pasta.', 'var(--yellow)');
   msg('⏳ Lendo o roteiro…');
   try {
-    // raw do GitHub primeiro (atualiza em minutos); a página do Pages é o plano B.
-    var fontes = ['https://raw.githubusercontent.com/davileles/roteiros/main/' + slug + '/index.html?t=' + Date.now(),
-                  'https://roteiros.clubedoviajante.com.br/' + slug + '/?t=' + Date.now()];
+    // O repo roteiros é privado: lê a página publicada (Pages), que pode levar
+    // alguns minutos para refletir uma mudança recente.
+    var fontes = ['https://roteiros.clubedoviajante.com.br/' + slug + '/?t=' + Date.now()];
     var html = '', ultimoErro = null;
     for (var f = 0; f < fontes.length && !html; f++) {
       try { var r = await fetch(fontes[f], { cache: 'no-store' }); if (r.ok) html = await r.text(); else ultimoErro = new Error('HTTP ' + r.status); }

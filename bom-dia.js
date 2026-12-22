@@ -366,7 +366,6 @@
   // leem o ROTEIRO_DATA da página e montam os dias de novo — usadas pelo
   // painel (importar) e pelo job (relê a página antes de cada bom dia).
   var MESES = {janeiro:1,fevereiro:2,marco:3,abril:4,maio:5,junho:6,julho:7,agosto:8,setembro:9,outubro:10,novembro:11,dezembro:12};
-  var RAW_ROTEIROS = 'https://raw.githubusercontent.com/davileles/roteiros/main/';
 
   // Recorta o literal atribuído a ROTEIRO_DATA (respeitando strings) e faz
   // JSON.parse — nunca executa código da página.
@@ -455,7 +454,7 @@
     return { dias: dias, semData: semData, titulo: data.titulo || '' };
   }
 
-  // Lê a página publicada AGORA (raw do GitHub, sem cache) e devolve os dias
+  // Lê a página publicada AGORA (Pages; o repo é privado) e devolve os dias
   // atualizados. Falhou? Rejeita — quem chama decide manter a cópia salva.
   // opts = { fetch }
   function atualizarDiasExternos(viagem, opts) {
@@ -464,7 +463,7 @@
     if (!f) return Promise.reject(new Error('fetch indisponível'));
     var slug = viagem && viagem.slugRoteiro;
     if (!slug) return Promise.reject(new Error('viagem sem slugRoteiro'));
-    return f(RAW_ROTEIROS + slug + '/index.html?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
+    return f(LINK_ROTEIRO + slug + '/index.html?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
       if (!r.ok) throw new Error('roteiro ' + slug + ' → HTTP ' + r.status);
       return r.text();
     }).then(function (html) {
