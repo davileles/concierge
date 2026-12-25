@@ -9522,7 +9522,11 @@ function populateDispararReservas(nome, mod) {
     // Reserva sem data continua aparecendo.
     var d = resDatas(r), ult = d.fim || d.inicio;
     if (ult && ult < hoje) return false;
-    return !tipos || !!tipos[tipoChaveReserva(r)];
+    if (!tipos) return true;
+    // Pacote (aereo + hospedagem) tem os campos do voo e do hotel: entra nos
+    // modelos de voo e nos de hotel.
+    if (r.tipo === 'pacote') return !!(tipos.voo || tipos.hotel);
+    return !!tipos[tipoChaveReserva(r)];
   });
   // Ordem pela data da reserva (inicio); sem data vai para o fim.
   list.sort(function(a, b){
