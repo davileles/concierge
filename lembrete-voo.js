@@ -25,6 +25,8 @@
  * check-in. Não depende de modelo cadastrado e não vai para o cliente.
  * Cada alerta de check-in enviado também cria uma demanda (kanban do painel)
  * em demandas.json — ver demandaCheckinVoo().
+ * Desde 27/12/2026 a mensagem no grupo está desligada (CHECKIN_ALERTA_NO_GRUPO):
+ * só a demanda e a fila do robô são criadas.
  */
 
 const fs   = require('fs');
@@ -848,6 +850,10 @@ function logDebug(entry) {
 // Atenção: o gatilho 'checkin' dos modelos é check-in de HOTEL. Este é outro.
 const CHECKIN_JANELA_H = 24;
 const CHECKIN_MARGEM_H = 4;
+// Mensagem "Check-in liberado" no grupo de gestão: desligada a pedido do Davi em
+// 27/12/2026. A demanda no kanban e a fila do robô continuam sendo criadas.
+// Para voltar a mandar a mensagem no grupo, trocar para true.
+const CHECKIN_ALERTA_NO_GRUPO = false;
 
 // Resolve a perna do voo. Campos de volta caem para os da ida quando vazios
 // (reserva antiga preenchia só origem/destino).
@@ -1152,13 +1158,13 @@ async function alertarCheckinVoo(reservas, grupoAlertas, resultados, ctx) {
       if (!disparar) continue;
 
       try {
-        await enviarWhatsApp(grupoAlertas, msgCheckinVoo(res, t, horas));
+        if (CHECKIN_ALERTA_NO_GRUPO) await enviarWhatsApp(grupoAlertas, msgCheckinVoo(res, t, horas));
         await registrarEnvio(modId, res.id);
         enviados++;
         demandasNovas.push(demandaCheckinVoo(res, t, perna));
         if (ciaRobo(t) && res.pnr) filaNova.push(itemFilaCheckin(res, t, perna, horas, { ...(ctx || {}), grupoAlertas }));
         resultados.push(`✅ [check-in ${perna}] "${res.cliente}" — ${t.origem}→${t.destino} ${t.data}`);
-        logDebug({ bloco: 'checkin_voo', perna, reservaId: res.id, cliente: res.cliente, grupo: grupoAlertas, tentativa: 'sucesso' });
+        logDebug({ bloco: 'checkin_voo', perna, reservaId: res.id, cliente: res.cliente, grupo: grupoAlertas, tentativa: 'sucesso', mensagemNoGrupo: CHECKIN_ALERTA_NO_GRUPO });
       } catch (e) {
         resultados.push(`❌ [check-in ${perna}] "${res.cliente}": ${e.message}`);
         console.error('  ❌', e.message);
@@ -1166,7 +1172,7 @@ async function alertarCheckinVoo(reservas, grupoAlertas, resultados, ctx) {
       }
     }
   }
-  // Falha aqui só fica no log: o alerta no grupo já foi enviado.
+  // Falha aqui só fica no log.
   await gravarDemandasCheckin(demandasNovas, resultados);
   await gravarFilaCheckin(filaNova, resultados);
   return enviados;
