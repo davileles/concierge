@@ -1813,7 +1813,8 @@ header.topo{position:sticky;top:0;z-index:150;height:var(--topo-h);display:flex;
     </p>
     <div class="field">
       <label>URL do Servidor Baileys (Railway)</label>
-      <input type="text" id="cfg-baileys" placeholder="https://seu-servidor.railway.app" oninput="saveCfg()"/>
+      <input type="text" id="cfg-baileys" placeholder="Não é mais usado" disabled style="opacity:.6;cursor:not-allowed"/>
+      <p style="font-size:11px;color:var(--muted2);margin-top:6px;line-height:1.6">O WhatsApp agora é acessado pelo servidor do Clube; este endereço não é mais usado.</p>
     </div>
     <div class="sep"></div>
     <p data-ic style="font-size:10px;font-weight:700;color:var(--muted2);text-transform:uppercase;letter-spacing:1px;margin-bottom:10px">💬 WhatsApp</p>
@@ -2244,6 +2245,19 @@ header.topo{position:sticky;top:0;z-index:150;height:var(--topo-h);display:flex;
       <button class="modal-close" onclick="closeModal('modal-ds160')">×</button>
     </div>
     <div id="ds160-corpo"></div>
+  </div>
+</div>
+
+<!-- MODAL QR DO WHATSAPP — aberto por parearNovaConta(), atualizado enquanto estiver aberto -->
+<div class="modal-overlay" id="modal-wa-qr" onclick="if(event.target===this) closeModal('modal-wa-qr')">
+  <div class="modal" style="max-width:460px">
+    <div class="modal-header">
+      <span class="modal-title" id="wa-qr-titulo">📱 Conectar número</span>
+      <button class="modal-close" onclick="closeModal('modal-wa-qr')">×</button>
+    </div>
+    <iframe id="wa-qr-frame" sandbox title="QR code do WhatsApp" style="width:100%;height:460px;border:0;border-radius:12px;background:#0d0d0d"></iframe>
+    <p id="wa-qr-status" style="font-size:12px;color:var(--muted2);margin:10px 0 14px;line-height:1.6"></p>
+    <div class="btn-row"><button class="btn btn-ghost" onclick="closeModal('modal-wa-qr')">Fechar</button></div>
   </div>
 </div>
 
@@ -2840,6 +2854,29 @@ window.__concVistos = (function(){
     return m ? decodeURIComponent(m[1]) : '';
   }
   var _expirando = false;
+  // Repasse do WhatsApp (/concierge/wa/*): um 401 com motivo 'credencial' veio do
+  // servidor do WhatsApp recusando o proxy, nao da sessao do painel. Troca o texto
+  // do erro (as telas mostram d.erro) e nao pede login. Qualquer outro 401 = null.
+  function respostaCredencialWa(r){
+    return r.clone().json().then(function(d){
+      if (!d || d.motivo !== 'credencial') return null;
+      return new Response(JSON.stringify({ ok: false, erro: 'Servidor do WhatsApp recusou o acesso. Avise o suporte.', motivo: 'credencial' }),
+        { status: 401, headers: { 'Content-Type': 'application/json' } });
+    }).catch(function(){ return null; });
+  }
+  function tratarSessaoVencida(r, tk){
+    if (r.status === 401 && !_expirando && window.__concAppIniciado) {
+      _expirando = true;
+      try {
+        window.__concSessaoExpirou(tk);
+      } catch(e) {
+        document.cookie = 'cdv_conc_sess=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/';
+        alert('Sua sessao expirou. Entre novamente.');
+        location.reload();
+      }
+    }
+    return r;
+  }
   window.fetch = function(input, init){
     var url = typeof input === 'string' ? input : (input && input.url) || '';
     var ehExtra = EXTRAS.some(function(e){ return url.indexOf(e) === 0; });
@@ -2859,17 +2896,10 @@ window.__concVistos = (function(){
       // Sessao vencida (com ou sem cookie, depois que o painel abriu): abre o
       // login por cima do painel, sem recarregar, para nao perder o formulario
       // em preenchimento (window.__concSessaoExpirou, no bloco de LOGIN).
-      if (r.status === 401 && !_expirando && window.__concAppIniciado) {
-        _expirando = true;
-        try {
-          window.__concSessaoExpirou(tk);
-        } catch(e) {
-          document.cookie = 'cdv_conc_sess=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/';
-          alert('Sua sessao expirou. Entre novamente.');
-          location.reload();
-        }
+      if (r.status === 401 && rota.indexOf('wa/') === 0) {
+        return respostaCredencialWa(r).then(function(c){ return c || tratarSessaoVencida(r, tk); });
       }
-      return r;
+      return tratarSessaoVencida(r, tk);
     });
   };
   // Chamada depois do novo login: libera o aviso para a proxima expiracao.
@@ -2936,14 +2966,13 @@ function _applyCfg(c) {
   setVal('cfg-baileys',           c.baileys         || '');
   renderCfgPontos(c.valoresPontos || {});
   aplicarTema(c.tema || 'dark');
-  // A lista de numeros vem do Baileys, entao so da para montar o select depois
-  // que a URL do servidor ja esta no cfg — por isso a chamada mora aqui.
+  // O select depende da conta de envio gravada no cfg — por isso a chamada mora aqui.
   carregarContasBaileys();
   carregarGruposCfg(false);
 }
 
 // ── Seletores de grupo da Configuração ──────────────────────────────────
-// Lista TODOS os grupos da conta de envio (GET <baileys>/grupos), em ordem
+// Lista TODOS os grupos da conta de envio (GET /concierge/wa/grupos), em ordem
 // alfabética. O valor fica num input hidden (fonte do saveCfg): assim o
 // select vazio antes de a lista chegar nunca apaga o grupo salvo.
 var _gruposCfgCache = null;
@@ -2974,14 +3003,13 @@ function _renderSelectsGrupoCfg() {
 function carregarGruposCfg(forcar) {
   _renderSelectsGrupoCfg();
   var info = document.getElementById('cfg-grupos-info');
-  var url = getBaileysUrl();
-  if (!url) { if (info) info.textContent = 'Configure a URL do Baileys para listar os grupos.'; return; }
   if (_gruposCfgCache && !forcar) return;
   if (info) info.textContent = '⏳ Carregando grupos…';
   var conta = contaEnvioAtual();
-  fetch(url + '/grupos' + (conta ? '?conta=' + encodeURIComponent(conta) : ''), { cache: 'no-store' })
+  fetch(waUrl('/grupos' + (conta ? '?conta=' + encodeURIComponent(conta) : '')), { cache: 'no-store' })
     .then(function(r){ return r.json(); })
     .then(function(d){
+      if (d && d.ok === false && d.erro) throw new Error(d.erro);
       var lista = (d && (d.grupos || d.data)) || [];
       var vistos = {};
       _gruposCfgCache = lista
@@ -2992,8 +3020,8 @@ function carregarGruposCfg(forcar) {
       _renderSelectsGrupoCfg();
       if (info) info.textContent = _gruposCfgCache.length + ' grupos encontrados.';
     })
-    .catch(function(){
-      if (info) info.textContent = '⚠️ Não foi possível listar os grupos. Use "Informar ID manualmente".';
+    .catch(function(e){
+      if (info) info.textContent = '⚠️ Não foi possível listar os grupos (' + ((e && e.message) || 'sem resposta') + '). Use "Informar ID manualmente".';
     });
 }
 
@@ -3025,15 +3053,11 @@ function carregarContasBaileys() {
   var st  = document.getElementById('cfg-conta-status');
   if (!sel) return;
   var salva = contaEnvioAtual();
-  var url = getBaileysUrl();
-  if (!url) {
-    if (st) { st.style.color = 'var(--muted2)'; st.textContent = 'Configure a URL do Baileys para listar os números.'; }
-    return;
-  }
   if (st) { st.style.color = 'var(--muted2)'; st.textContent = 'Carregando números pareados…'; }
-  fetch(url + '/contas', { cache: 'no-store', signal: AbortSignal.timeout(8000) })
+  fetch(waUrl('/contas'), { cache: 'no-store', signal: AbortSignal.timeout(8000) })
     .then(function(r){ return r.json(); })
     .then(function(d){
+      if (d && d.ok === false && d.erro) throw new Error(d.erro);
       var opts = [{ id: '', rotulo: '— conta principal —', conectado: !!(d.principal && d.principal.conectado) }];
       (d.extras || []).forEach(function(c){
         opts.push({ id: c.id, rotulo: c.id, conectado: !!c.conectado, erro: c.ultimoErro || '' });
@@ -3068,22 +3092,52 @@ function carregarContasBaileys() {
 
 function parearNovaConta() {
   var apelido = (document.getElementById('cfg-conta-nova').value || '').trim();
-  var url = getBaileysUrl();
-  if (!url) { showToast('❌ Configure a URL do Baileys primeiro', 'err'); return; }
   if (!/^[a-z0-9_-]{2,24}$/i.test(apelido)) {
     showToast('⚠️ Apelido inválido: 2 a 24 caracteres, sem acento e sem espaço', 'err');
     return;
   }
-  // A aba é aberta ANTES do fetch de propósito: navegador bloqueia window.open
-  // disparado dentro de um .then() (fora do gesto do usuário).
-  var aba = window.open(url + '/contas/' + encodeURIComponent(apelido) + '/qr', '_blank');
-  fetch(url + '/contas/' + encodeURIComponent(apelido) + '/conectar', { method: 'POST' })
+  // O QR abre numa janela da própria página: aba nova não leva a sessão do painel.
+  fetch(waUrl('/contas/' + encodeURIComponent(apelido) + '/conectar'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
     .then(function(r){ return r.json(); })
     .then(function(d){
-      if (d.ok) { showToast('📱 Escaneie o QR na aba que abriu', 'ok'); setTimeout(carregarContasBaileys, 15000); }
-      else { showToast('❌ ' + (d.erro || 'falha ao iniciar o pareamento'), 'err'); if (aba) aba.close(); }
+      if (d.ok) { abrirQrConta(apelido); showToast('📱 Escaneie o QR na janela que abriu', 'ok'); setTimeout(carregarContasBaileys, 15000); }
+      else { showToast('❌ ' + (d.erro || 'falha ao iniciar o pareamento'), 'err'); }
     })
     .catch(function(){ showToast('❌ Sem resposta do Baileys', 'err'); });
+}
+
+// Janela do QR: busca a página do QR pelo repasse a cada 5 s enquanto estiver
+// aberta. Para sozinha ao fechar (a classe "open" sai) ou ao abrir outro QR.
+var _qrContaVez = 0;
+function abrirQrConta(apelido) {
+  var vez = ++_qrContaVez;
+  var modal  = document.getElementById('modal-wa-qr');
+  var quadro = document.getElementById('wa-qr-frame');
+  var st     = document.getElementById('wa-qr-status');
+  var ultimo = '';
+  document.getElementById('wa-qr-titulo').textContent = '📱 Conectar número: ' + apelido;
+  quadro.srcdoc = '';
+  st.textContent = 'Carregando o QR code…';
+  modal.classList.add('open');
+  var ativa = function(){ return vez === _qrContaVez && modal.classList.contains('open'); };
+  var buscar = function(){
+    if (!ativa()) { if (vez === _qrContaVez) carregarContasBaileys(); return; }
+    fetch(waUrl('/contas/' + encodeURIComponent(apelido) + '/qr'), { cache: 'no-store', signal: AbortSignal.timeout(10000) })
+      .then(function(r){ return r.text().then(function(t){ return { ok: r.ok, status: r.status, tipo: r.headers.get('Content-Type') || '', texto: t }; }); })
+      .then(function(res){
+        if (!ativa()) return;
+        if (!res.ok || res.tipo.indexOf('json') !== -1) {
+          var erro = '';
+          try { erro = JSON.parse(res.texto).erro || ''; } catch(e) {}
+          throw new Error(erro || ('HTTP ' + res.status));
+        }
+        if (res.texto !== ultimo) { ultimo = res.texto; quadro.srcdoc = res.texto; }
+        st.textContent = 'No celular: WhatsApp, Dispositivos conectados, Conectar dispositivo. O QR se atualiza sozinho.';
+      })
+      .catch(function(e){ if (ativa()) st.textContent = '⚠️ Não foi possível carregar o QR (' + ((e && e.message) || 'sem resposta') + '). Tentando de novo…'; })
+      .then(function(){ setTimeout(buscar, 5000); });
+  };
+  buscar();
 }
 
 // ── Valor dos pontos (premissas da economia gerada) ──────────────────────
@@ -7585,7 +7639,7 @@ function _blocoGestaoCliente(c) {
 }
 
 // ── Seletor de grupo do cliente ─────────────────────────────────────────
-// Lista os grupos da conta no Baileys (GET /grupos) e mostra so os de
+// Lista os grupos da conta no Baileys (GET /concierge/wa/grupos) e mostra so os de
 // clientes do concierge: nome comecando com "Consultoria" ou "Travel Concierge"
 // (sem diferenciar acento/maiusculas). O valor salvo continua sendo o ID @g.us.
 var _gruposConciergeCache = null;   // [{id, nome}] ja filtrado e ordenado
@@ -7622,18 +7676,17 @@ function _opcoesGrupoCliente(atual, clienteNome, lista) {
 
 function carregarGruposConcierge(forcar) {
   if (_gruposConciergeCarregando && !forcar) return _gruposConciergeCarregando;
-  var url = getBaileysUrl();
   var infos = document.querySelectorAll('.gest-grupo-info');
   var setInfo = function(txt, cor){
     infos = document.querySelectorAll('.gest-grupo-info');
     for (var i = 0; i < infos.length; i++) { infos[i].style.color = cor || 'var(--muted2)'; infos[i].textContent = txt; }
   };
-  if (!url) { setInfo('Configure a URL do Baileys para listar os grupos.', 'var(--yellow)'); return Promise.resolve(null); }
   setInfo('⏳ Carregando grupos…');
   var conta = contaEnvioAtual();
-  _gruposConciergeCarregando = fetch(url + '/grupos' + (conta ? '?conta=' + encodeURIComponent(conta) : ''), { cache: 'no-store' })
+  _gruposConciergeCarregando = fetch(waUrl('/grupos' + (conta ? '?conta=' + encodeURIComponent(conta) : '')), { cache: 'no-store' })
     .then(function(r){ return r.json(); })
     .then(function(d){
+      if (d && d.ok === false && d.erro) throw new Error(d.erro);
       var lista = (d && (d.grupos || d.data)) || [];
       var vistos = {};
       _gruposConciergeCache = lista
@@ -7646,9 +7699,9 @@ function carregarGruposConcierge(forcar) {
       setInfo(_gruposConciergeCache.length + ' grupos "Consultoria" / "Travel Concierge" encontrados.');
       return _gruposConciergeCache;
     })
-    .catch(function(){
+    .catch(function(e){
       _gruposConciergeCarregando = null;
-      setInfo('⚠️ Não foi possível listar os grupos do Baileys. Use "Informar ID manualmente".', 'var(--yellow)');
+      setInfo('⚠️ Não foi possível listar os grupos do WhatsApp (' + ((e && e.message) || 'sem resposta') + '). Use "Informar ID manualmente".', 'var(--yellow)');
       return null;
     });
   return _gruposConciergeCarregando;
@@ -9103,22 +9156,23 @@ function saveModelos() {
   }).catch(function(e){ console.error('[saveModelos]', e); });
 }
 
-function getBaileysUrl() {
-  var u = (getCfg().baileys || '').trim().replace(/\/+$/, '');
-  if (u && !u.startsWith('http')) u = 'https://' + u;
-  return u;
+// Toda chamada ao WhatsApp sai pelo repasse do proxy (28/12/2026), que valida a
+// sessão do painel (X-CDV-Auth, posto pelo wrapper de fetch) e fala com o
+// baileys-server. O corpo e o status da resposta são os do baileys-server.
+// caminho: '/enviar', '/grupos?conta=x'…
+function waUrl(caminho) {
+  return 'https://cdv-proxy-production.up.railway.app/concierge/wa' + caminho;
 }
 
 function verificarBaileys() {
-  var url = getBaileysUrl();
   var dot = document.getElementById('baileys-dot');
   var lbl = document.getElementById('baileys-label');
   dot.className = 'sync-dot loading';
   lbl.textContent = 'Verificando conexão com Baileys…';
-  if (!url) { dot.className='sync-dot err'; lbl.textContent='URL do Baileys não configurada.'; return; }
-  fetch(url + '/status', { signal: AbortSignal.timeout(6000) })
+  fetch(waUrl('/status'), { signal: AbortSignal.timeout(6000) })
     .then(function(r){ return r.json(); })
     .then(function(d){
+      if (d && d.ok === false && d.erro) { dot.className = 'sync-dot err'; lbl.textContent = d.erro; return; }
       var ok = d.status==='conectado' || d.connected===true || d.ok===true || d.conectado===true;
       dot.className = 'sync-dot ' + (ok?'ok':'err');
       lbl.textContent = ok ? '✅ Baileys conectado' : '⚠️ Baileys desconectado';
@@ -12534,7 +12588,6 @@ function enviarPdfReservaAuto(resId, grupo) {
 }
 
 function enviarWhatsApp(grupo, texto, statusEl, imagem, cbs) {
-  var url = getBaileysUrl();
   // Falha SEMPRE avisa por toast. Quando statusEl e nulo (fluxo "Salvar Reserva
   // e Enviar", que limpa o formulario antes do disparo) o erro ia parar num
   // elemento inexistente e a mensagem sumia sem nenhum sinal na tela.
@@ -12544,7 +12597,6 @@ function enviarWhatsApp(grupo, texto, statusEl, imagem, cbs) {
   };
   if (!grupo) { _falhou('selecione um cliente com grupo cadastrado'); return; }
   if (!texto && !imagem) { _falhou('a mensagem está vazia'); return; }
-  if (!url)   { _falhou('URL do Baileys não configurada'); return; }
   var set = function(cor, txt) {
     if (!statusEl) return;
     statusEl.style.color = cor; statusEl.textContent = txt;
@@ -12561,7 +12613,7 @@ function enviarWhatsApp(grupo, texto, statusEl, imagem, cbs) {
     ? { grupo: grupo, legenda: texto, base64: imagem.base64, mimetype: imagem.mime, nomeArquivo: imagem.nome, conta: conta }
     : { grupo: grupo, mensagem: texto, conta: conta };
 
-  fetch(url + rota, {
+  fetch(waUrl(rota), {
     method:'POST', headers:{'Content-Type':'application/json'},
     body: JSON.stringify(corpo)
   })
@@ -12591,13 +12643,11 @@ function enviarWhatsApp(grupo, texto, statusEl, imagem, cbs) {
 // o disparo falhou em silencio. Agora o estado e conferido ANTES de salvar e a
 // mensagem que nao saiu fica presa na propria reserva, pronta para reenvio.
 function checarBaileys(cb) {
-  var url = getBaileysUrl();
-  if (!url) { cb(false, 'URL do Baileys não configurada'); return; }
-  fetch(url + '/status', { cache:'no-store', signal: AbortSignal.timeout(8000) })
+  fetch(waUrl('/status'), { cache:'no-store', signal: AbortSignal.timeout(8000) })
     .then(function(r){ return r.json(); })
     .then(function(d){
       if (d && d.conectado && d.sockAtivo) cb(true, '');
-      else cb(false, d && d.conectado ? 'socket inativo' : 'WhatsApp desconectado');
+      else cb(false, d && d.conectado ? 'socket inativo' : ((d && d.erro) || 'WhatsApp desconectado'));
     })
     .catch(function(){ cb(false, 'servidor não respondeu'); });
 }
@@ -12767,9 +12817,6 @@ function _massaLog(msg, cor) {
 function dispararEmMassa() {
   if (_massaRodando) return;
 
-  var url = getBaileysUrl();
-  if (!url) { showToast('⚠️ URL do Baileys não configurada', 'err'); return; }
-
   var base = document.getElementById('massa-texto').value.trim();
   if (!base) { showToast('⚠️ A mensagem está vazia', 'err'); return; }
 
@@ -12794,10 +12841,10 @@ function dispararEmMassa() {
   document.getElementById('massa-log').innerHTML = '';
 
   var contador = { ok: 0, erro: 0 };
-  _massaEnviarProximo(alvos, 0, base, url, contador);
+  _massaEnviarProximo(alvos, 0, base, contador);
 }
 
-function _massaEnviarProximo(alvos, i, base, url, contador) {
+function _massaEnviarProximo(alvos, i, base, contador) {
   var prog = document.getElementById('massa-progresso');
 
   if (_massaAbortar || i >= alvos.length) {
@@ -12811,7 +12858,7 @@ function _massaEnviarProximo(alvos, i, base, url, contador) {
   if (prog) prog.textContent = 'Enviando ' + (i+1) + ' de ' + alvos.length + ' — ' + nome;
   if (stEl) { stEl.textContent = '⏳'; stEl.style.color = 'var(--yellow)'; }
 
-  fetch(url + '/enviar', {
+  fetch(waUrl('/enviar'), {
     method: 'POST',
     headers: {'Content-Type':'application/json'},
     body: JSON.stringify({ grupo: c.grupo, mensagem: _massaTextoPara(c, base), conta: contaEnvioAtual() })
@@ -12841,7 +12888,7 @@ function _massaEnviarProximo(alvos, i, base, url, contador) {
     var espera = _massaDelay();
     if (prog) prog.textContent = 'Aguardando ' + Math.round(espera/1000) + 's antes do próximo (' + (i+2) + ' de ' + alvos.length + ')…';
     _massaTimer = setTimeout(function(){
-      _massaEnviarProximo(alvos, i + 1, base, url, contador);
+      _massaEnviarProximo(alvos, i + 1, base, contador);
     }, espera);
   });
 }

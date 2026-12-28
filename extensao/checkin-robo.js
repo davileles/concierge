@@ -5,7 +5,8 @@
 // Para cada item: abre o link da companhia numa aba em segundo plano, o
 // checkin-azul.js / checkin-iberia.js / checkin-gol.js faz os cliques e devolve os QR codes; a aba cartao.html
 // gera o PDF no layout do Concierge (pdf-reserva.js); o robô manda o modelo
-// "Check-in realizado" + PDF no grupo do cliente pelo baileys-server, avisa o
+// "Check-in realizado" + PDF no grupo do cliente pelo proxy
+// (POST /concierge/checkin/enviar e /enviar-arquivo, mesma chave), avisa o
 // grupo de gestão e grava o resultado (POST /concierge/checkin/resultado, que
 // também conclui a demanda). Falhou: tenta de novo na rodada seguinte (até 3
 // vezes, contadas no proxy); na última, avisa o grupo de gestão para fazer à mão.
@@ -16,7 +17,6 @@
 // vive em chrome.storage.session (some ao fechar o Chrome) e o registro das
 // rodadas guarda só ids, horários e motivos.
 var ROBO_PROXY = 'https://cdv-proxy-production.up.railway.app';
-var ROBO_BAILEYS = 'https://baileys-server-production-ebfe.up.railway.app';
 var ROBO_ALARME = 'cdv-checkin';
 var ROBO_INTERVALO_MIN = 10;
 var ROBO_TIMEOUT_MS = 6 * 60 * 1000;
@@ -45,10 +45,13 @@ function roboLogar(linha) {
   });
 }
 
+function roboCabecalhos(chave, comCorpo) {
+  return Object.assign({ 'X-CDV-Robo': chave }, comCorpo ? { 'Content-Type': 'application/json' } : {});
+}
 function roboApi(caminho, chave, corpo) {
   return fetch(ROBO_PROXY + caminho, {
     method: corpo ? 'POST' : 'GET',
-    headers: Object.assign({ 'X-CDV-Robo': chave }, corpo ? { 'Content-Type': 'application/json' } : {}),
+    headers: roboCabecalhos(chave, !!corpo),
     body: corpo ? JSON.stringify(corpo) : undefined,
     cache: 'no-store'
   }).then(function (r) {
@@ -58,8 +61,9 @@ function roboApi(caminho, chave, corpo) {
     });
   });
 }
-function roboWhats(rota, corpo) {
-  return fetch(ROBO_BAILEYS + rota, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) })
+// rota: '/enviar' ou '/enviar-arquivo' (o proxy repassa ao WhatsApp)
+function roboWhats(rota, chave, corpo) {
+  return fetch(ROBO_PROXY + '/concierge/checkin' + rota, { method: 'POST', headers: roboCabecalhos(chave, true), body: JSON.stringify(corpo) })
     .then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (d) {
         if (!r.ok || !d.ok) throw new Error((d && d.erro) || ('WhatsApp HTTP ' + r.status));
@@ -174,8 +178,8 @@ async function roboProcessar(item, chave) {
   var destino = item.grupoCliente || item.grupoGestao;
   var avisoGrupo = item.grupoCliente ? '' : ' (cliente sem grupo cadastrado: PDF enviado aqui)';
   try {
-    if (item.mensagem && item.grupoCliente) await roboWhats('/enviar', { grupo: destino, mensagem: item.mensagem, conta: item.conta || '' });
-    await roboWhats('/enviar-arquivo', { grupo: destino, legenda: '🎫 Cartão de embarque', base64: pdf.base64, mimetype: 'application/pdf', nomeArquivo: pdf.nome, conta: item.conta || '' });
+    if (item.mensagem && item.grupoCliente) await roboWhats('/enviar', chave, { grupo: destino, mensagem: item.mensagem, conta: item.conta || '' });
+    await roboWhats('/enviar-arquivo', chave, { grupo: destino, legenda: '🎫 Cartão de embarque', base64: pdf.base64, mimetype: 'application/pdf', nomeArquivo: pdf.nome, conta: item.conta || '' });
   } catch (e) {
     return roboFalhou(item, chave, 'check-in FEITO na ' + roboCia(item) + ', mas o envio ao grupo do cliente falhou (' + e.message + ')', true, true);
   }
@@ -190,7 +194,8 @@ async function roboProcessar(item, chave) {
       '*Localizador:* ' + item.pnr, '*Cartões:* ' + n + ' enviados ao grupo do cliente' + avisoGrupo];
     r.cartoes.forEach(function (c) { linhas.push('• ' + c.nome + (c.assento ? ' — assento ' + c.assento : '')); });
     if (parcial) linhas.push('', parcial);
-    await roboWhats('/enviar', { grupo: item.grupoGestao, mensagem: linhas.join('\n'), conta: item.conta || '' }).catch(function () {});
+    await roboWhats('/enviar', chave, { grupo: item.grupoGestao, mensagem: linhas.join('\n'), conta: item.conta || '' })
+      .catch(function (e) { return roboLogar('aviso à gestão não saiu (' + item.id + '): ' + e.message).catch(function () {}); });
   }
   await roboLogar('feito ' + item.id + ' (' + n + ' cartões)');
 }
@@ -205,6 +210,7 @@ async function roboFalhou(item, chave, motivo, definitivo, jaFeito) {
     var msg = [(jaFeito ? '⚠️ *Check-in automático: falta enviar o cartão*' : '⚠️ *Check-in automático não deu certo — fazer manualmente*'), '',
       '*Cliente:* ' + roboResumo(item), '*Localizador:* ' + item.pnr].concat(item.cia === 'iberia' && item.sobrenomes && item.sobrenomes.length ? ['*Sobrenome:* ' + item.sobrenomes.join(' ou ')] : [],
       ['*Motivo:* ' + motivo, '', '*Link ' + roboCia(item) + ':* ' + item.link]).join('\n');
-    await roboWhats('/enviar', { grupo: item.grupoGestao, mensagem: msg, conta: item.conta || '' }).catch(function () {});
+    await roboWhats('/enviar', chave, { grupo: item.grupoGestao, mensagem: msg, conta: item.conta || '' })
+      .catch(function (e) { return roboLogar('aviso à gestão não saiu (' + item.id + '): ' + e.message).catch(function () {}); });
   }
 }

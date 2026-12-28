@@ -34,7 +34,6 @@ const path = require('path');
 // Bom dia diário do roteiro — lógica compartilhada com a prévia do painel (index.html)
 const BomDia = require('./bom-dia.js');
 
-const BAILEYS      = 'https://baileys-server-production-ebfe.up.railway.app';
 const PROXY        = 'https://cdv-proxy-production.up.railway.app';
 const GITHUB_TOKEN = process.env.CDV_GITHUB_TOKEN || process.env.GITHUB_TOKEN || '';
 // Os dados do concierge (reservas, viagens, modelos, cfg, msgs-enviadas,
@@ -711,21 +710,23 @@ async function enviarWhatsApp(grupoId, mensagem) {
   const timeout = setTimeout(() => controller.abort(), 25000);
   let r;
   try {
-    r = await fetch(`${BAILEYS}/enviar`, {
+    // Repasse do proxy ao baileys-server (28/12/2026): mesma chave de servico do
+    // carregarClientes; corpo e status da resposta sao os do baileys-server.
+    r = await fetch(`${PROXY}/concierge/wa/enviar`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-CDV-Servico': process.env.CDV_SERVICO_CONCIERGE || '' },
       body: JSON.stringify({ grupo: grupoId, mensagem, conta: CONTA_ENVIO }),
       signal: controller.signal
     });
   } catch (e) {
-    throw new Error(`Falha de rede ao chamar Baileys: ${e.message}`);
+    throw new Error(`Falha de rede ao chamar o proxy (/concierge/wa/enviar): ${e.message}`);
   } finally {
     clearTimeout(timeout);
   }
   const bodyText = await r.text();
   let d;
   try { d = JSON.parse(bodyText); }
-  catch { throw new Error(`Baileys retornou HTTP ${r.status} com corpo não-JSON: ${bodyText.slice(0,200)}`); }
+  catch { throw new Error(`Envio de WhatsApp retornou HTTP ${r.status} com corpo não-JSON: ${bodyText.slice(0,200)}`); }
   if (!d.ok) throw new Error(`${d.erro || 'Falha no envio'} (HTTP ${r.status})`);
 }
 
