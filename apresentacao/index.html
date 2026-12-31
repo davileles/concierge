@@ -213,6 +213,42 @@ body{font-family:var(--sans);color:var(--creme);-webkit-font-smoothing:antialias
 .chip.forte{background:var(--ouro);color:var(--preto);border-color:var(--ouro);font-weight:700}
 .chip.forte i{background:var(--preto)}
 
+/* ---------- painel do cliente (mock em HTML, dados fictícios) ---------- */
+.c-painel .cam{padding:80px 130px 60px;display:grid;grid-template-columns:1fr 380px;gap:110px;align-items:center}
+.c-painel .titulo{font-size:110px;margin:28px 0 34px}
+.c-painel .lead{font:300 28px/1.5 var(--sans);opacity:.8;margin:0;max-width:760px}
+.c-painel .lado-cel{display:flex;flex-direction:column;align-items:center;gap:22px;opacity:0;transform:translateX(120px);transition:opacity .8s .4s,transform 1.4s cubic-bezier(.16,1,.3,1) .4s}
+.on.c-painel .lado-cel{opacity:1;transform:none}
+.c-painel .cel{width:340px}
+.c-painel .ilustra{font:500 13px/1 var(--sans);letter-spacing:.32em;text-transform:uppercase;opacity:.45}
+.mp{height:680px;border-radius:29px;overflow:hidden;background:var(--creme);color:var(--grafite);font:500 13px/1.3 var(--sans)}
+.mp-capa{background:#12151f;color:var(--creme);padding:28px 20px 26px}
+.mp-marca{font:400 20px/1 var(--serif)}
+.mp-marca em{color:var(--ouro)}
+.mp-rot{font:600 11px/1 var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--ouro-esc)}
+.mp-capa .mp-rot{color:var(--ouro);margin-top:20px}
+.mp-valor{font:400 72px/1 var(--serif);color:var(--ouro-cl);margin-top:8px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.mp-valor small{font-size:.42em;vertical-align:.62em;margin-right:.22em;color:var(--ouro)}
+.mp-corpo{padding:20px 16px 0;display:flex;flex-direction:column;gap:22px}
+.mp-tit{font:400 22px/1.1 var(--serif);margin-bottom:9px}
+.mp-linha{display:flex;justify-content:space-between;align-items:baseline;font-weight:600}
+.mp-linha b{font:400 18px/1 var(--serif)}
+.mp-barra{height:4px;border-radius:4px;background:var(--areia);margin:5px 0 9px;overflow:hidden}
+.mp-barra i{display:block;height:100%;width:var(--w);border-radius:4px;background:var(--ouro);transform:scaleX(0);transform-origin:left;transition:transform 1.3s cubic-bezier(.65,0,.35,1) var(--d)}
+.on .mp-barra i{transform:none}
+.mp-mapa{display:block;width:100%;height:112px;margin-top:8px;border-radius:12px;background:#12151f}
+.mp-mapa .grade{fill:none;stroke:rgba(244,239,231,.1);stroke-width:1}
+.mp-mapa .rota{fill:none;stroke:var(--ouro);stroke-width:1.6;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset 1.5s cubic-bezier(.65,0,.35,1) var(--d)}
+.on .mp-mapa .rota{stroke-dashoffset:0}
+.mp-mapa circle{fill:var(--ouro-cl)}
+.mp-mapa text{font:600 10px/1 var(--sans);fill:var(--creme);opacity:.8}
+.mp-res{background:#fff;border:1px solid var(--areia);border-radius:12px;padding:10px 12px}
+.mp-res+.mp-res{margin-top:8px}
+.mp-res h5{font:400 19px/1.1 var(--serif);margin:0 0 5px}
+.mp-res div{display:flex;justify-content:space-between;font-size:12px}
+.mp-res span{opacity:.7}
+.mp-res b{font-weight:700;color:var(--ouro-esc)}
+
 /* ---------- faixas ---------- */
 .c-faixas .faixas{position:absolute;left:-15%;width:130%;top:50%;transform:translateY(-50%) rotate(-5deg);display:flex;flex-direction:column;gap:2px}
 .faixa{display:flex;white-space:nowrap;font:400 150px/1.05 var(--serif);letter-spacing:-.02em}
@@ -383,6 +419,13 @@ const CENAS = [
   { tipo:'foto', fundo:'grafite', entrada:'cortina', dur:9000, img:'roteiro', pos:'center', cel:'pamoja_cel', sobrancelha:'Página da viagem',
     titulo:'A viagem inteira, <em>no seu celular</em>', lead:'Voos, hotéis e documentos num só link.',
     corpo:'E, quando a viagem pede, montagem de roteiro com restaurantes, passeios e tudo mais para você aproveitar por completo.' },
+  { tipo:'painel', fundo:'preto', entrada:'sobe', dur:9500, sobrancelha:'Painel de acompanhamento',
+    titulo:'Seus resultados, <em>sempre à vista</em>',
+    lead:'Um painel só seu, para acompanhar quanto você já economizou e tudo o que foi reservado.',
+    chips:['Economia total e de onde ela veio','Todas as reservas, com localizador','Mapa das suas viagens','Acesso pelo seu e-mail, sem senha'],
+    // dados fictícios do mock: [rótulo, valor] (a soma fecha com o total) e [título, detalhe, economia]
+    total:48750, origem:[['Passagens em milhas',29480],['Hospedagem',12850],['Compra com desconto',6420]],
+    reservas:[['Voo · GRU → LIS','Localizador ABC123','Economia R$ 9.420'],['Hotel · Lisboa · 5 noites','Localizador XYZ789','Economia R$ 3.180']] },
   { tipo:'parceiros', fundo:'preto', entrada:'sobe', dur:7500, sobrancelha:'Rede de parceiros',
     titulo:'Os meus contatos, <em>agora seus</em>', texto:'Indicações de quem eu confio e uso com a minha família.',
     itens:[['visto','Despachante de vistos'],['lei','Advogado para problemas aéreos'],['banco','Gerentes de bancos'],['parque','Guia virtual para os parques de Orlando'],['globo','Agentes de turismo no mundo todo']] },
@@ -478,6 +521,24 @@ const R = {
       <h2 class="titulo">${mascaras([c.titulo],.2)}</h2><p class="lead ent" style="transition-delay:.5s">${c.lead}</p>
       <div class="chips">${c.chips.map((t,k)=>`<div class="chip passo ${k===c.chips.length-1?'forte':''}"><i></i>${t}</div>`).join('')}</div></div>
       <div class="lado-cel"><div class="cel rola"><img src="${IMG[c.cel]}" alt="Conversa real durante cancelamento de voos"></div></div></div>`,
+  painel: c => {
+    const max = Math.max(...c.origem.map(o=>o[1]));
+    return `<div class="cam"><div><div class="sobrancelha ent">${c.sobrancelha}</div>
+      <h2 class="titulo">${mascaras([c.titulo],.2)}</h2><p class="lead ent" style="transition-delay:.5s">${c.lead}</p>
+      <div class="chips">${c.chips.map((t,k)=>`<div class="chip passo ${k===c.chips.length-1?'forte':''}"><i></i>${t}</div>`).join('')}</div></div>
+      <div class="lado-cel"><div class="cel"><div class="mp">
+        <div class="mp-capa"><div class="mp-marca">Travel <em>Concierge</em></div><div class="mp-rot">Economia total</div>
+          <div class="mp-valor"><small>R$</small><span data-conta="${c.total}" data-atraso="1000">0</span></div></div>
+        <div class="mp-corpo">
+          <div><div class="mp-tit">De onde veio a economia</div>${c.origem.map((o,k)=>`<div class="mp-linha"><span>${o[0]}</span><b>R$ ${o[1].toLocaleString('pt-BR')}</b></div><div class="mp-barra"><i style="--w:${(o[1]/max*100).toFixed(1)}%;--d:${(1.2+k*.2).toFixed(1)}s"></i></div>`).join('')}</div>
+          <div><div class="mp-rot">Seu mapa</div><svg class="mp-mapa" viewBox="0 0 308 112" aria-hidden="true">
+            <path class="grade" d="M0 28H308M0 56H308M0 84H308M51 0V112M103 0V112M154 0V112M205 0V112M257 0V112"/>
+            <path class="rota" pathLength="1" style="--d:1.6s" d="M118 88Q128 28 206 34"/><path class="rota" pathLength="1" style="--d:1.9s" d="M118 88Q62 76 56 42"/><path class="rota" pathLength="1" style="--d:2.2s" d="M206 34Q236 14 266 46"/>
+            <circle cx="118" cy="88" r="3.5"/><circle cx="206" cy="34" r="3.5"/><circle cx="56" cy="42" r="3.5"/><circle cx="266" cy="46" r="3.5"/>
+            <text x="127" y="98">GRU</text><text x="197" y="52">LIS</text><text x="46" y="32">MIA</text><text x="257" y="64">IST</text></svg></div>
+          <div>${c.reservas.map(r=>`<div class="mp-res"><h5>${r[0]}</h5><div><span>${r[1]}</span><b>${r[2]}</b></div></div>`).join('')}</div>
+        </div></div></div><div class="ilustra">Tela ilustrativa</div></div></div>`;
+  },
   faixas: c => `<div class="faixas">${c.linhas.map((l,k)=>{ const bloco=l.map(t=>`<span>${t}</span><span class="sep">✦</span>`).join('').repeat(3);
       return `<div class="faixa ${k%2?'inv contorno':''}"><div>${bloco}</div><div aria-hidden="true">${bloco}</div></div>`; }).join('')}</div>`,
   foto: c => `<div class="cam"><div class="texto"><div class="sobrancelha ent">${c.sobrancelha}</div>
@@ -542,7 +603,7 @@ function ir(i, dir=1){
   requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add('on')));
   atual=i;
   // voltando, a cena já aparece completa; indo em frente, os passos se revelam um a um
-  passo = dir<0 ? 99 : (c.tipo==='lista'||c.tipo==='conversa' ? 1 : 0);
+  passo = dir<0 ? 99 : (c.tipo==='lista'||c.tipo==='conversa'||c.tipo==='painel' ? 1 : 0);
   setTimeout(mostrarPasso, dir<0 ? 50 : 900);
   contar(el);
   // som de cada tipo de cena
